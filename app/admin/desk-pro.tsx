@@ -333,7 +333,7 @@ export function ProDrawer({ proId, onClose, run }: { proId: string; onClose: () 
                     <ul className="divide-y divide-line text-label">
                       {detail.bookings.map((b) => (
                         <li key={b.id}>
-                          <Link href={`/bookings/${b.id}`} target="_blank" className="flex justify-between gap-2 py-1 hover:underline">
+                          <Link href={`/admin/bookings/${b.id}`} target="_blank" className="flex justify-between gap-2 py-1 hover:underline">
                             <span className="min-w-0 truncate text-ink-soft">
                               {b.date.split("-").reverse().join("/")} · {b.customer}
                             </span>

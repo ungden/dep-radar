@@ -13,3 +13,13 @@ export async function saveCustomerNote(customerId: string, body: string) {
   revalidatePath("/admin/cskh")
   return { ok: true, message: "Đã lưu ghi chú." }
 }
+
+export async function operate(action: "save" | "team" | "find" | "invite", input: Record<string, unknown>) {
+  if (!["save", "team", "find", "invite"].includes(action)) return { ok: false as const, message: "Thao tác không hợp lệ." }
+  const client = await supabaseServer()
+  const { data, error } = await client.rpc("desk_operations" as never, { p_action:action,p:input } as never)
+  if (error) return { ok: false as const, message: error.code === "23514" ? error.message :
+    error.code === "23505" ? "Yêu cầu đã có nhân viên tiếp nhận. Tải lại để kiểm tra." : "Không thể xử lý. Kiểm tra quyền hoặc tải lại." }
+  if (action !== "find") revalidatePath("/admin/cskh")
+  return { ok: true as const, data: action === "find" ? data as { id:string; name:string; tail:string }[] : [] }
+}

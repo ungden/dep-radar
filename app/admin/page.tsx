@@ -1,7 +1,7 @@
 import { McnOverview } from "./mcn/overview"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
-import { adminBookings, adminOverview, adminPros, adminReports, adminSettings, aiDecisions, isAdmin, pendingChecks, profileQueue } from "@/lib/api/admin"
+import { adminOverview, adminPros, reportCounts, adminSettings, aiDecisions, isAdmin, pendingChecks, profileQueue } from "@/lib/api/admin"
 import { AdminDesk } from "./admin-desk"
 import { isTab } from "./tabs"
 
@@ -18,14 +18,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   // 404 rather than 403 so the page does not advertise that it exists.
   // Checked alongside the reads rather than before them: every read is under row
   // level security or checks is_admin() itself, so nothing leaks while it runs.
-  const [allowed, { tab, filter }, queue, checks, pros, bookings, reports, aiLog, admin, overview] = await Promise.all([
+  const [allowed, { tab, filter }, queue, checks, pros, reports, aiLog, admin, overview] = await Promise.all([
     isAdmin(),
     searchParams,
     profileQueue(),
     pendingChecks(),
     adminPros(),
-    adminBookings(),
-    adminReports(),
+    reportCounts(),
     aiDecisions(),
     adminSettings(),
     adminOverview(),
@@ -38,7 +37,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       queue={queue}
       checks={checks}
       pros={pros}
-      bookings={bookings}
       reports={reports}
       aiLog={aiLog}
       admin={admin}

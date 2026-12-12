@@ -31,6 +31,7 @@ export async function manageBookingMoney(action: "read" | "configure" | "reserve
 }
 
 export interface BookingMoneyDesk {
+  count: number
   settings: { enabled: boolean; bin: string | null; account: string | null; holder: string | null }
   cashouts: { booking_id: string; kind: "artist" | "refund"; state: "queued" | "processing" | "sent"; amount: number; bank: string; account: string; holder: string; bank_ref: string | null; mine: boolean }[]
 }

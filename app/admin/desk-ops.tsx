@@ -1,5 +1,6 @@
 "use client"
 
+import { Pager, useQueue, Countdown } from "./queue"
 import { useNow } from "@/lib/clock"
 
 import * as React from "react"
@@ -13,7 +14,7 @@ import {
   adminReviews,
   decideProfile,
   setReviewHidden,
-  type AdminBooking,
+  adminBookings,
   type AdminCasting,
   type AdminJob,
   type AdminOverview,
@@ -316,33 +317,23 @@ const isProFilter = (v: unknown): v is ProFilter => typeof v === "string" && (PR
 
 // Bookings ----------------------------------------------------------------------------
 
-type BookingFilter = "all" | "today" | "pending" | "overdue" | "confirmed" | "in_progress" | "completed" | "cancelled" | "no_show" | "closed"
-const BOOKING_FILTERS: BookingFilter[] = ["all", "today", "pending", "overdue", "confirmed", "in_progress", "completed", "cancelled", "no_show", "closed"]
+type BookingFilter = "all" | "today" | "pending" | "overdue" | "confirmed" | "in_progress" | "completed" | "cancelled" | "no_show" | "closed" | "mismatch"
+const BOOKING_FILTERS: BookingFilter[] = ["all", "today", "pending", "overdue", "confirmed", "in_progress", "completed", "cancelled", "no_show", "closed", "mismatch"]
 const KNOWN_STATUS = new Set(["pending", "confirmed", "in_progress", "completed", "declined", "cancelled", "expired", "no_show"])
 
 /** The latest bookings: by status, by name, with the ones nobody accepted in time on top of their filter. */
-export function BookingsPanel({ bookings, initialFilter }: { bookings: AdminBooking[]; initialFilter?: string }) {
+export function BookingsPanel({ initialFilter }: { initialFilter?: string }) {
   const [filter, setFilter] = React.useState<BookingFilter>(
     BOOKING_FILTERS.includes(initialFilter as BookingFilter) ? (initialFilter as BookingFilter) : "all",
   )
   const [query, setQuery] = React.useState("")
-  // Fixed for this render pass, so the filters agree with each other.
   const now = useNow()
-  const today = localDate(new Date(now).toISOString())
-  const overdue = (b: AdminBooking) => b.status === "pending" && b.confirmBy !== null && new Date(b.confirmBy).getTime() < now
-
-  const test: Record<BookingFilter, (b: AdminBooking) => boolean> = {
-    all: () => true,
-    today: (b) => b.date === today && !["cancelled", "declined", "expired"].includes(b.status),
-    pending: (b) => b.status === "pending",
-    overdue,
-    confirmed: (b) => b.status === "confirmed",
-    in_progress: (b) => b.status === "in_progress",
-    completed: (b) => b.status === "completed",
-    cancelled: (b) => b.status === "cancelled",
-    no_show: (b) => b.status === "no_show",
-    closed: (b) => b.status === "declined" || b.status === "expired",
-  }
+  const [page, setPage] = React.useState(0)
+  const [from, setFrom] = React.useState("")
+  const [to, setTo] = React.useState("")
+  const read = React.useCallback(() => adminBookings(filter,query,from,to,page*50),[filter,query,from,to,page])
+  const { rows,failed,reload } = useQueue(read,true)
+  const overdue = (b: {status: string; confirmBy: string | null}) => b.status === "pending" && !!b.confirmBy && Date.parse(b.confirmBy) < now
   const LABEL: Record<BookingFilter, string> = {
     all: "Tất cả",
     today: "Hôm nay",
@@ -354,25 +345,19 @@ export function BookingsPanel({ bookings, initialFilter }: { bookings: AdminBook
     cancelled: "Đã huỷ",
     no_show: "Vắng mặt",
     closed: "Từ chối / hết hạn",
+    mismatch: "Lệch trạng thái",
   }
-  const q = fold(query.trim())
-  const rows = bookings
-    .filter(test[filter])
-    .filter((b) => !q || fold(`${b.customerName} ${b.proName} ${b.serviceLabel} ${b.district} ${b.id}`).includes(q))
-  const { shown, more } = useShowMore(rows)
-
   return (
     <div className="space-y-3">
-      <SearchBox value={query} onChange={setQuery} placeholder="Tìm theo khách, đối tác, dịch vụ, mã lịch" />
-      <FilterChips
-        label="Lọc lịch hẹn"
-        value={filter}
-        onChange={setFilter}
-        items={BOOKING_FILTERS.map((f) => ({ value: f, label: LABEL[f], count: bookings.filter(test[f]).length }))}
-      />
-      {rows.length === 0 ? (
-        <EmptyState title="Không có lịch hẹn nào" text={filter === "overdue" ? "Không có lịch nào quá hạn nhận." : undefined} />
-      ) : (
+      <SearchBox value={query} onChange={q=>{setQuery(q);setPage(0)}} placeholder="Khách, SĐT, đối tác, dịch vụ, khu vực, mã lịch" />
+      <div className="flex flex-wrap items-end gap-3 text-meta">
+        <label>Từ ngày hẹn<input type="date" className={inputClass} value={from} max={to} onChange={e=>{setFrom(e.target.value);setPage(0)}} /></label>
+        <label>Đến ngày<input type="date" className={inputClass} value={to} min={from} onChange={e=>{setTo(e.target.value);setPage(0)}} /></label>
+        <Link className="py-2 font-semibold text-accent-dark" href="/admin/cskh?tab=dispatch">Điều phối người nhận →</Link>
+      </div>
+      <FilterChips label="Lọc lịch hẹn" value={filter} onChange={v=>{setFilter(v);setPage(0)}}
+        items={BOOKING_FILTERS.map((f) => ({ value: f, label: LABEL[f] }))} />
+      {failed ? <PanelError text="Chưa tải được lịch hẹn." onRetry={reload}/> : !rows ? <p>Đang tải…</p> : !rows.length ? <EmptyState title="Không có lịch hẹn nào" /> : (
         <Table>
           <thead>
             <tr>
@@ -380,18 +365,18 @@ export function BookingsPanel({ bookings, initialFilter }: { bookings: AdminBook
               <Th>Khách → Đối tác</Th>
               <Th>Dịch vụ</Th>
               <Th>Thời gian</Th>
-              <Th className="text-right">Tổng</Th>
+              <Th className="text-right">Sau giảm</Th>
               <Th className="text-right">Tạo</Th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((b) => (
+            {rows.slice(0,50).map((b) => (
               <Tr key={b.id} className={cn("cursor-pointer", overdue(b) && "bg-danger-soft/30")} onClick={() => window.open(`/admin/bookings/${b.id}`, "_blank")}>
                 <Td>
                   {KNOWN_STATUS.has(b.status) ? <StatusBadge status={b.status as BookingStatus} /> : <Badge>{b.status}</Badge>}
                   {b.status === "pending" && b.confirmBy && (
                     <span className={cn("mt-1 block whitespace-nowrap text-label", overdue(b) ? "font-medium text-danger" : "text-warning")}>
-                      {overdue(b) ? "Quá hạn" : "Hạn"} {localTime(b.confirmBy)} {localDate(b.confirmBy)}
+                      <Countdown to={b.confirmBy}/> · {localTime(b.confirmBy)} {localDate(b.confirmBy)}
                     </span>
                   )}
                 </Td>
@@ -402,6 +387,7 @@ export function BookingsPanel({ bookings, initialFilter }: { bookings: AdminBook
                   <span className="block text-label text-muted">#{b.id.slice(0, 8)}</span>
                 </Td>
                 <Td className="max-w-64">
+                  {b.mismatch && <strong className="text-danger">Lệch trạng thái</strong>}
                   <span className="block truncate">{b.serviceLabel}</span>
                   <span className="block text-label text-muted">
                     {b.atHome ? "Tại nhà" : "Tại tiệm"}
@@ -418,12 +404,8 @@ export function BookingsPanel({ bookings, initialFilter }: { bookings: AdminBook
           </tbody>
         </Table>
       )}
-      <TableFoot>
-        <span>
-          {rows.length} / {bookings.length} lịch mới tạo gần nhất · bấm một dòng để mở chi tiết
-        </span>
-      </TableFoot>
-      {more}
+      <TableFoot>Tự cập nhật 15 giây · Mỗi dòng là một lượt hẹn</TableFoot>
+      <Pager page={page} setPage={setPage} next={(rows?.length ?? 0)>50} />
     </div>
   )
 }
