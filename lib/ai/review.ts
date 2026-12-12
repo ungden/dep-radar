@@ -1,4 +1,5 @@
 import { getTemplate } from "@/lib/catalog"
+import { readLimitedBody } from "@/lib/server/read-limited-body"
 import { SUPABASE_URL } from "@/lib/supabase/env"
 import { supabaseAdmin } from "@/lib/supabase/server"
 import type { Json } from "@/lib/supabase/database.types"
@@ -56,21 +57,32 @@ const serviceName = (templateId: string) => getTemplate(templateId)?.name ?? tem
 
 /** A photo is fetched only from the partner's own folder in our storage: never an arbitrary URL. */
 function ownUpload(url: string, proId: string): boolean {
-  return Boolean(SUPABASE_URL) && url.startsWith(`${SUPABASE_URL}/storage/v1/object/public/works/${proId}/`)
+  if (!SUPABASE_URL) return false
+  try {
+    // Validate the path the HTTP client will actually request after URL normalisation.
+    const folder = new URL(`storage/v1/object/public/works/${proId}/`, `${SUPABASE_URL.replace(/\/$/, "")}/`)
+    const image = new URL(url)
+    return image.href.startsWith(folder.href) && !/%2f|%5c/i.test(image.pathname)
+  } catch {
+    return false
+  }
 }
 
-type Fetched = { ok: true; part: AiPart } | { ok: false; missing: boolean }
+type Fetched = { ok: true; part?: AiPart } | { ok: false; missing: boolean }
 
 async function fetchImage(url: string): Promise<Fetched> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) })
-    // Gone for good: the partner has to post it again. Anything else may pass.
-    if (res.status === 400 || res.status === 404) return { ok: false, missing: true }
-    if (!res.ok) return { ok: false, missing: false }
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000), cache: "no-store", redirect: "error" })
     const type = res.headers.get("content-type") ?? ""
-    if (!type.startsWith("image/")) return { ok: false, missing: true }
-    const bytes = Buffer.from(await res.arrayBuffer())
-    if (bytes.length > MAX_IMAGE_BYTES) return { ok: false, missing: true }
+    if (!res.ok || !type.startsWith("image/")) {
+      void res.body?.cancel().catch(() => {})
+      // Gone for good or not an image: the partner has to post it again.
+      return { ok: false, missing: res.ok || res.status === 400 || res.status === 404 }
+    }
+    const bytes = await readLimitedBody(res, MAX_IMAGE_BYTES)
+    if (!bytes?.length) return { ok: false, missing: true }
+    // A rules-only run checks the file without keeping base64 copies.
+    if (!aiConfigured()) return { ok: true }
     return { ok: true, part: { image: { mimeType: type.split(";")[0], data: bytes.toString("base64") } } }
   } catch {
     return { ok: false, missing: false }
@@ -115,6 +127,7 @@ async function gatherPhotos(proId: string, works: Row[], limit: number): Promise
       else out.transient = true
       return
     }
+    if (!result.part) return
     const fact: PhotoFact = {
       index: out.facts.length + 1,
       workTitle: String(p.work.title ?? ""),
@@ -129,6 +142,12 @@ async function gatherPhotos(proId: string, works: Row[], limit: number): Promise
 
 const errorText = (err: unknown) =>
   err instanceof AiError ? `${err.kind}: ${err.message}` : err instanceof Error ? err.message : String(err)
+
+/** A failed filter must leave the item queued for another run. */
+function contentBlocked({ data, error }: { data: boolean | null; error: { code: string } | null }): boolean {
+  if (error || typeof data !== "boolean") throw new Error(`Content check unavailable: ${error?.code ?? "empty result"}`)
+  return data
+}
 
 /** A 'skipped' row, unless one was written for this profile in the last hour. */
 async function logSkipped(admin: Admin, proId: string, error: string, input: Row) {
@@ -181,12 +200,18 @@ export async function reviewProfile(proId: string, admin: Admin = supabaseAdmin(
   for (const r of [listings, prices, hours, works]) if (r.error) throw new Error(`load profile: ${r.error.message}`)
 
   const active = new Set((listings.data ?? []).map((l) => l.template_id))
-  const { data: variants } = active.size
-    ? await admin
-        .from("service_variants")
-        .select("template_id, id, label, min_price, max_price, suggested_price")
-        .in("template_id", [...active])
-    : { data: [] as Row[] }
+  const text = `${pro.display_name}\n${pro.title}\n${pro.bio}\n${(pro.highlights ?? []).join("\n")}`
+  const [{ data: variants, error: variantError }, filter, photos] = await Promise.all([
+    active.size
+      ? admin
+          .from("service_variants")
+          .select("template_id, id, label, min_price, max_price, suggested_price")
+          .in("template_id", [...active])
+      : { data: [] as Row[], error: null },
+    admin.rpc("banned_content", { p_text: text }),
+    gatherPhotos(proId, works.data ?? [], MAX_PHOTOS),
+  ])
+  if (variantError) throw new Error(`load service variants: ${variantError.message}`)
   const variantOf = new Map((variants ?? []).map((v) => [`${v.template_id}/${v.id}`, v]))
   const services: ServiceFact[] = (prices.data ?? [])
     .filter((p) => active.has(p.template_id))
@@ -202,10 +227,6 @@ export async function reviewProfile(proId: string, admin: Admin = supabaseAdmin(
       }
     })
 
-  const text = `${pro.display_name}\n${pro.title}\n${pro.bio}\n${(pro.highlights ?? []).join("\n")}`
-  const { data: banned } = await admin.rpc("banned_content", { p_text: text })
-  const photos = await gatherPhotos(proId, works.data ?? [], MAX_PHOTOS)
-
   const rules = profileRuleProblems({
     displayName: pro.display_name ?? "",
     title: pro.title ?? "",
@@ -217,7 +238,7 @@ export async function reviewProfile(proId: string, admin: Admin = supabaseAdmin(
     visibleWorks: (works.data ?? []).length,
     foreignPhotos: photos.foreign,
     missingPhotos: photos.missing,
-    bannedWords: banned === true,
+    bannedWords: contentBlocked(filter),
   })
 
   // What was looked at, for the staff. No identity data: only whether it is verified.
@@ -238,12 +259,12 @@ export async function reviewProfile(proId: string, admin: Admin = supabaseAdmin(
 
   let ai: ProfileVerdict | null = null
   let model = "rules"
+  // The photo check is mandatory even when no AI key is configured.
+  if (photos.transient) {
+    await logSkipped(admin, proId, "không tải được ảnh tác phẩm", input)
+    return { status: "skipped", error: "photos unavailable" }
+  }
   if (aiConfigured()) {
-    // A photo that did not load for a passing reason would be judged unseen.
-    if (photos.transient) {
-      await logSkipped(admin, proId, "không tải được ảnh tác phẩm", input)
-      return { status: "skipped", error: "photos unavailable" }
-    }
     try {
       const prompt = buildProfilePrompt({
         displayName: pro.display_name ?? "",
@@ -307,20 +328,22 @@ async function reviewPendingProfiles(admin: Admin, deadline: number) {
 
 async function reviewWork(admin: Admin, work: Row): Promise<"kept" | "hidden" | "skipped"> {
   const pro = (Array.isArray(work.pros) ? work.pros[0] : work.pros) as Row
-  const photos = await gatherPhotos(work.pro_id, [work], 3)
   const text = `${work.title}\n${work.description ?? ""}`
-  const { data: banned } = await admin.rpc("banned_content", { p_text: text })
+  const [photos, filter] = await Promise.all([
+    gatherPhotos(work.pro_id, [work], 3),
+    admin.rpc("banned_content", { p_text: text }),
+  ])
 
   const ruleReasons: string[] = []
   if (photos.foreign > 0) ruleReasons.push("Ảnh phải là ảnh bạn tải lên từ máy của mình, không dùng đường link ảnh ở nơi khác.")
   if (photos.missing > 0) ruleReasons.push("Ảnh không mở được: xoá bài này và đăng lại ảnh.")
   if (hasContactInfo(text)) ruleReasons.push("Bỏ số điện thoại, đường link, Zalo/Facebook khỏi tiêu đề và mô tả.")
-  if (banned === true) ruleReasons.push("Tiêu đề hoặc mô tả có từ ngữ không được phép trên 360dep.")
+  if (contentBlocked(filter)) ruleReasons.push("Tiêu đề hoặc mô tả có từ ngữ không được phép trên 360dep.")
 
   let verdict: WorkVerdict | null = null
   let model = "rules"
+  if (!ruleReasons.length && photos.transient) return "skipped"
   if (!ruleReasons.length && aiConfigured()) {
-    if (photos.transient) return "skipped"
     try {
       const prompt = buildWorkPrompt({
         proName: String(pro?.display_name ?? ""),

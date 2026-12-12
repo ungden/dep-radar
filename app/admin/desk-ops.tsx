@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Link from "next/link"
 import { BadgeCheck, CalendarCheck, CalendarClock, Check, ChevronRight, CircleAlert, CircleCheck, Download, Flag as FlagIcon, KeyRound, MessageCircleQuestion, Settings, Star, UserCheck, UserPlus, Wallet } from "lucide-react"
@@ -325,7 +327,7 @@ export function BookingsPanel({ bookings, initialFilter }: { bookings: AdminBook
   )
   const [query, setQuery] = React.useState("")
   // Fixed for this render pass, so the filters agree with each other.
-  const [now] = React.useState(() => Date.now())
+  const now = useNow()
   const today = localDate(new Date(now).toISOString())
   const overdue = (b: AdminBooking) => b.status === "pending" && b.confirmBy !== null && new Date(b.confirmBy).getTime() < now
 
@@ -410,7 +412,7 @@ export function BookingsPanel({ bookings, initialFilter }: { bookings: AdminBook
                   {b.date.split("-").reverse().join("/")} <span className="text-muted">{b.time}</span>
                 </Td>
                 <Td className="text-right font-medium tabular-nums">{formatPrice(b.total)}</Td>
-                <Td className="whitespace-nowrap text-right text-label text-muted">{timeAgo(b.createdAt)}</Td>
+                <Td className="whitespace-nowrap text-right text-label text-muted">{timeAgo(b.createdAt, now)}</Td>
               </Tr>
             ))}
           </tbody>
@@ -432,6 +434,7 @@ type ReviewFilter = "all" | "low" | "hidden"
 
 /** Customer reviews, newest first. Hiding one takes it off the profile and out of the rating (set_review_hidden). */
 export function ReviewsPanel({ initialFilter, run }: { initialFilter?: string; run: Run }) {
+  const now = useNow()
   const [filter, setFilter] = React.useState<ReviewFilter>(initialFilter === "low" || initialFilter === "hidden" ? initialFilter : "all")
   const [rows, setRows] = React.useState<AdminReview[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -501,7 +504,7 @@ export function ReviewsPanel({ initialFilter, run }: { initialFilter?: string; r
                     {r.proName}
                   </Link>
                   <Flag on={r.hidden} label="Đã ẩn" tone="muted" />
-                  <span className="ml-auto text-label text-muted">{timeAgo(r.createdAt)}</span>
+                  <span className="ml-auto text-label text-muted">{timeAgo(r.createdAt, now)}</span>
                 </div>
                 {r.serviceLabel && <p className="mt-0.5 text-label text-muted">{r.serviceLabel}</p>}
                 {r.body && <p className="mt-2 whitespace-pre-wrap text-body">{r.body}</p>}
@@ -551,6 +554,7 @@ const COMPENSATION: Record<string, string> = { free: "Miễn phí dịch vụ", 
  * again or close it, and to look up a case when someone writes to support.
  */
 export function RequestsPanel({ run }: { run: Run }) {
+  const now = useNow()
   const [view, setView] = React.useState<"jobs" | "castings">("jobs")
   const [jobFilter, setJobFilter] = React.useState<"open" | "unanswered" | "all">("open")
   const [data, setData] = React.useState<{ jobs: AdminJob[]; castings: AdminCasting[] } | null>(null)
@@ -633,7 +637,7 @@ export function RequestsPanel({ run }: { run: Run }) {
                   <Link href={`/tuyen-mau/${c.id}`} target="_blank" className="text-body font-semibold hover:underline">
                     {c.title}
                   </Link>
-                  <span className="ml-auto text-label text-muted">{timeAgo(c.createdAt)}</span>
+                  <span className="ml-auto text-label text-muted">{timeAgo(c.createdAt, now)}</span>
                 </div>
                 <p className="mt-0.5 text-label text-muted">
                   <Link href={`/pros/${c.proSlug}`} target="_blank" className="hover:underline">
@@ -656,6 +660,7 @@ export function RequestsPanel({ run }: { run: Run }) {
 
 /** One order: who it reached, and what the staff can do while it is open. */
 function JobCard({ job: j, run, onChanged }: { job: AdminJob; run: Run; onChanged: () => void }) {
+  const now = useNow()
   const [closing, setClosing] = React.useState(false)
   const [reason, setReason] = React.useState("")
   const open = j.status === "open"
@@ -677,7 +682,7 @@ function JobCard({ job: j, run, onChanged }: { job: AdminJob; run: Run; onChange
         <span className={cn("rounded-md px-1.5 py-0.5 text-label font-medium", JOB_STATUS[j.status]?.tone ?? "bg-subtle")}>{JOB_STATUS[j.status]?.label ?? j.status}</span>
         <span className="text-body font-semibold">{j.service}</span>
         {j.price !== null && <span className="text-meta tabular-nums text-ink-soft">{formatPrice(j.price * j.quantity)}</span>}
-        <span className="ml-auto text-label text-muted">{timeAgo(j.createdAt)}</span>
+        <span className="ml-auto text-label text-muted">{timeAgo(j.createdAt, now)}</span>
       </div>
       <p className="mt-0.5 text-label text-muted">
         {j.customer}

@@ -1,3 +1,4 @@
+import { MCN_POLICY } from "@/lib/mcn"
 import { getMcnPolicy } from "@/lib/api/mcn"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -24,7 +25,8 @@ const pct = (n: number) => `${Math.round(n * 100)}%`
  * (commission, wallet).
  */
 export default async function PolicyPage() {
-  const mcnPolicy=await getMcnPolicy()
+  // The published numbers when the database is unreachable: a legal page should not go down with it.
+  const mcnPolicy=await getMcnPolicy().catch(()=>MCN_POLICY)
   return (
     <div className="mx-auto max-w-2xl md:pt-4">
       <PageHeader title="Chính sách phí & đặt lịch" back />
@@ -66,7 +68,7 @@ export default async function PolicyPage() {
 
         <Section title="4. Đặt lịch, đăng yêu cầu & huỷ">
           <ul className="list-disc space-y-1 pl-5">
-            <li>Không cần đặt cọc. Hiện tại khách trả trực tiếp cho người làm sau khi làm.</li>
+            <li>Không cần đặt cọc. Mặc định khách trả trực tiếp sau buổi làm. Khi được hỗ trợ, QR của 360đẹp chỉ tạo được trong chi tiết lịch đã xác nhận, trước giờ hẹn.</li>
             <li>
               Khách chọn người làm và đặt lịch: người làm xem giờ, địa chỉ, yêu cầu rồi bấm nhận lịch trong app, trong vòng{" "}
               {POLICY.confirmWithinHours} giờ và không quá giờ hẹn. Lịch đặt từ 21:00 đến 08:00 có hạn nhận tới 10:00 sáng hôm sau, nhưng không muộn hơn 1 giờ trước giờ hẹn.
@@ -82,8 +84,7 @@ export default async function PolicyPage() {
             </li>
             <li>Chúng tôi nhắc lịch đã xác nhận cho cả hai bên trước 24 giờ và trước 2 giờ.</li>
             <li>
-              <b className="text-ink">Khi có thanh toán online:</b> huỷ dưới {POLICY.freeCancelHours} tiếng trước giờ hẹn sẽ tính {pct(POLICY.lateCancelRate)} giá trị dịch vụ
-              để bù thời gian giữ lịch của người làm. Quy định này chưa áp dụng.
+              Nếu đã thanh toán qua QR của 360đẹp và lịch bị huỷ, mở chi tiết lịch, chọn “Yêu cầu hoàn tiền” và gửi thông tin tài khoản nhận. Số tiền yêu cầu hoàn là khoản thực tế đã thanh toán qua QR.
             </li>
             <li>
               Người làm huỷ lịch đã nhận (trước giờ hẹn) thì khách không mất gì. Người làm huỷ sát giờ nhiều lần có thể bị hạn chế hoặc khoá hồ sơ.
@@ -122,7 +123,7 @@ export default async function PolicyPage() {
         <Section title="6. Hoàn thành lịch hẹn & khi có người không đến">
           <ul className="list-disc space-y-1 pl-5">
             <li>Người làm bấm “Đánh dấu hoàn thành” sau buổi làm. Khách cũng tự bấm “Xác nhận đã xong” được, từ giờ hẹn trở đi.</li>
-            <li>Không ai bấm: lịch tự hoàn thành {AUTO_COMPLETE_HOURS} giờ sau giờ kết thúc, và cả hai được báo.</li>
+            <li>Chỉ lịch đã bấm Bắt đầu và không còn báo cáo đang xử lý mới có thể tự hoàn thành, sớm nhất {AUTO_COMPLETE_HOURS} giờ sau khi hết thời lượng buổi làm.</li>
             <li>
               Người làm không đến: khách bấm “Người làm không đến” trong chi tiết lịch hẹn, từ {NO_SHOW_AFTER_MIN} phút sau giờ hẹn tới{" "}
               {AUTO_COMPLETE_HOURS} giờ sau giờ kết thúc, nếu người làm chưa bấm “Bắt đầu” (nút này chỉ mở từ 15 phút trước giờ hẹn). Lịch được huỷ về phía người
@@ -144,9 +145,7 @@ export default async function PolicyPage() {
               sao trở xuống, khách chọn ít nhất một điều chưa tốt.
             </li>
             <li>
-              Đánh giá hai chiều và “kín”: đánh giá của khách và của người làm chỉ hiện khi cả hai đã viết, hoặc khi hết {REVIEW_WINDOW_DAYS} ngày.
-              Không ai đọc được của bên kia trước, nên không ai đánh giá để trả đũa. Trước khi hiện, khách còn sửa được đánh giá của mình; sau đó
-              là cố định.
+              Đánh giá của khách hiện công khai trên hồ sơ người làm ngay khi gửi. Khách không thể sửa hoặc xoá đánh giá đã đăng.
             </li>
             <li>Người làm không thể xoá đánh giá, chỉ trả lời công khai một lần, và khách được báo khi có câu trả lời.</li>
             <li>Điểm trung bình chỉ hiện từ {MIN_REVIEWS_FOR_AVERAGE} đánh giá; trước đó hồ sơ ghi “Mới” và số đánh giá.</li>
@@ -264,7 +263,7 @@ export default async function PolicyPage() {
             </li>
             <li>Số dư trong ví hiện chưa rút ra được; số dư dương dùng để trừ phí các lịch sau.</li>
             <li>
-              <b className="text-ink">Sắp áp dụng:</b> khách thanh toán online toàn bộ qua cổng thanh toán.
+              Với lịch đã trả qua QR của 360đẹp, người làm có thể yêu cầu chi khoản khách đã chuyển sau ít nhất 24 giờ kể từ khi hoàn thành và khi không có báo cáo đang xử lý. Phí và phần bù voucher được ghi riêng trong ví.
             </li>
           </ul>
         </Section>
@@ -280,7 +279,7 @@ export default async function PolicyPage() {
             <Link href="/tro-giup" className="text-accent underline underline-offset-2">
               Trợ giúp
             </Link>
-            . 360dep không giữ tiền dịch vụ của khách nên không tự hoàn tiền; mọi tranh chấp xử lý qua “Báo cáo vấn đề” dựa trên lịch hẹn và tin nhắn trong ứng dụng.
+            . 360dep không thể tự hoàn khoản khách trả trực tiếp cho người làm. Mọi tranh chấp xử lý qua “Báo cáo vấn đề” dựa trên lịch hẹn và tin nhắn trong ứng dụng.
           </p>
         </Section>
 

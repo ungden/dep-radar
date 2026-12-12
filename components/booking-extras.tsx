@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import { moveRadio } from "@/lib/radio-navigation"
 import Link from "next/link"
@@ -8,7 +10,7 @@ import { Sheet } from "@/components/sheet"
 import { Button, buttonClass, inputClass } from "@/components/ui"
 import { getTemplate } from "@/lib/catalog"
 import { actions, useAct } from "@/lib/client-actions"
-import { BLIND_NOTE, customerJobActions, reviewWindow } from "@/lib/connection"
+import { PARTNER_REVIEW_NOTICE, SAVED_REVIEW_NOTICE, customerJobActions, reviewWindow } from "@/lib/connection"
 import { getPro, useApp } from "@/lib/store"
 import type { Booking } from "@/lib/types"
 import { cn, formatDateLong, formatPrice, localDate, localTime, toTimestamptz } from "@/lib/utils"
@@ -262,16 +264,6 @@ export function CustomerHistory({ booking }: { booking: Booking }) {
   )
 }
 
-/** A clock for buttons that appear at a time (the start, 15 minutes in). */
-export function useNow(everyMs = 30_000) {
-  const [now, setNow] = React.useState(() => Date.now())
-  React.useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), everyMs)
-    return () => clearInterval(t)
-  }, [everyMs])
-  return now
-}
-
 /** When a booking starts and ends, as instants: its date and time are Vietnam wall-clock. */
 export function bookingTimes(booking: Booking) {
   const startsAt = new Date(toTimestamptz(booking.date, booking.time))
@@ -286,15 +278,15 @@ const when = (iso: string) => `${localTime(iso)}, ${formatDateLong(localDate(iso
  * come. If nobody says anything, the job completes on its own a day after its
  * end, so the hint says when.
  */
-export function CustomerFinish({ booking }: { booking: Booking }) {
+export function CustomerFinish({ booking, waitingForQr = false }: { booking: Booking; waitingForQr?: boolean }) {
   const act = useAct()
   const now = useNow()
   const [confirm, setConfirm] = React.useState<"done" | "noshow" | null>(null)
   const [detail, setDetail] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
   if (booking.status !== "confirmed" && booking.status !== "in_progress") return null
-  const job = customerJobActions({ status: booking.status, ...bookingTimes(booking) }, new Date(now))
-  const any = job.confirmDone || job.reportNoShow
+  const job = customerJobActions({ status: booking.status, ...bookingTimes(booking), startedAt: booking.startedAt, firstLineMinutes: booking.lines?.[0]?.durationMin }, new Date(now))
+  const any = (job.confirmDone && !waitingForQr) || job.reportNoShow
 
   const run = (fn: () => Promise<{ error?: string }>, done: string) =>
     void act(fn, done).then((message) => {
@@ -308,7 +300,7 @@ export function CustomerFinish({ booking }: { booking: Booking }) {
         <>
           <p className="text-body font-bold">Buổi làm thế nào?</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {job.confirmDone && (
+            {job.confirmDone && !waitingForQr && (
               <Button size="sm" onClick={() => setConfirm("done")}>
                 <CheckCircle2 className="size-4" /> Xác nhận đã xong
               </Button>
@@ -324,8 +316,9 @@ export function CustomerFinish({ booking }: { booking: Booking }) {
       <p className={cn("flex gap-2 text-meta text-ink-soft", any && "mt-3")}>
         <Clock className="mt-0.5 size-3.5 shrink-0" />
         <span>
-          Tự hoàn thành lúc {when(job.autoCompleteAt.toISOString())} nếu không ai bấm.
-          {any ? "" : " Từ giờ hẹn, bạn tự xác nhận được khi đã làm xong."}
+          {job.autoCompleteAt
+            ? `Lịch có thể tự hoàn thành từ ${when(job.autoCompleteAt.toISOString())} nếu không có báo cáo đang xử lý.`
+            : "Từ giờ hẹn, bạn có thể xác nhận khi đã làm xong. Nếu người làm không tới, hãy báo trong lịch hẹn."}
         </span>
       </p>
       {error && <p className="mt-2 text-body text-danger">{error}</p>}
@@ -386,7 +379,7 @@ export function CustomerFinish({ booking }: { booking: Booking }) {
  */
 export function NoShowDispute({ booking }: { booking: Booking }) {
   const act = useAct()
-  const now = useNow(60_000)
+  const now = useNow()
   const [reason, setReason] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
   if (booking.status !== "no_show" || !booking.cancelledAt) return null
@@ -435,7 +428,7 @@ export function NoShowDispute({ booking }: { booking: Booking }) {
 export function VoucherPanel({ booking }: { booking: Booking }) {
   const state = useApp()
   const act = useAct()
-  const now = useNow(60_000)
+  const now = useNow()
   const [error, setError] = React.useState<string | null>(null)
   const before = (booking.status === "pending" || booking.status === "confirmed") && bookingTimes(booking).startsAt.getTime() > now
   if (!before) return null
@@ -480,13 +473,12 @@ export function VoucherPanel({ booking }: { booking: Booking }) {
 /**
  * The freelancer's side of a two-way review: how the customer was. Freelancers
  * the customer books later see it on the pending booking (CustomerHistory).
- * Blind like the customer's: neither reads the other's until both are written
- * or the 14 days are over.
+ * The recipient's read permission comes from the database.
  */
 export function ReviewCustomer({ booking }: { booking: Booking }) {
   const state = useApp()
   const act = useAct()
-  const now = useNow(60_000)
+  const now = useNow()
   const [rating, setRating] = React.useState(0)
   const [text, setText] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
@@ -503,7 +495,7 @@ export function ReviewCustomer({ booking }: { booking: Booking }) {
           Bạn đã đánh giá khách: <b>★ {written.rating}</b>
           {written.body ? ` · ${written.body}` : ""}
         </p>
-        {!written.publishedAt && <p className="text-meta text-ink-soft">{BLIND_NOTE}</p>}
+        {!written.publishedAt && <p className="text-meta text-ink-soft">{PARTNER_REVIEW_NOTICE}</p>}
         {theirs?.publishedAt && (
           <p>
             Khách đánh giá bạn: <b>★ {theirs.rating}</b>
@@ -546,7 +538,7 @@ export function ReviewCustomer({ booking }: { booking: Booking }) {
         className={cn(inputClass, "mt-2")}
       />
       {needsReason && <p className="mt-1 text-label text-warning">Từ 2 sao trở xuống, cho người làm khác biết lý do (ít nhất 10 ký tự).</p>}
-      <p className="mt-2 text-label text-muted">{BLIND_NOTE}</p>
+      <p className="mt-2 text-label text-muted">{PARTNER_REVIEW_NOTICE}</p>
       <Button type="submit" size="sm" className="mt-3" disabled={!rating || needsReason}>
         Gửi đánh giá
       </Button>
@@ -558,7 +550,7 @@ export function ReviewCustomer({ booking }: { booking: Booking }) {
 /** The customer's side after a completed job: their review, its window, and the freelancer's once both are out. */
 export function CustomerReviewStatus({ booking }: { booking: Booking }) {
   const state = useApp()
-  const now = useNow(60_000)
+  const now = useNow()
   if (booking.status !== "completed") return null
   const period = reviewWindow(booking.completedAt, new Date(now))
   const mine = booking.review
@@ -577,7 +569,7 @@ export function CustomerReviewStatus({ booking }: { booking: Booking }) {
       ) : (
         <p className="text-ink-soft">Hết hạn đánh giá (14 ngày sau khi xong).</p>
       )}
-      {mine && !mine.publishedAt && <p className="text-meta text-ink-soft">{BLIND_NOTE}</p>}
+      {mine && !mine.publishedAt && <p className="text-meta text-ink-soft">{SAVED_REVIEW_NOTICE}</p>}
       {aboutMe && (
         <p>
           {booking.proName} đánh giá bạn: <b>★ {aboutMe.rating}</b>

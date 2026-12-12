@@ -1,4 +1,5 @@
-import { serviceLocationOpen, getTemplate, type CategoryId, type Pro, type ProService, type Review, type VerificationStatus, type Work, type WorkStats } from "@/shared"
+import { catalogOrder, readPages, assembleServices, attachSpaHours, serviceLocationOpen, getTemplate, type CategoryId, type Pro, type ProService, type Review, type VerificationStatus, type Work, type WorkStats } from "@/shared"
+import { forSharedCache } from "./shared-cache"
 import { localDate } from "./format"
 import { imageUrl } from "./links"
 import { selectWithFallback, supabase, type Row } from "./supabase"
@@ -109,28 +110,36 @@ type Build = (columns: string) => any
  * browses the whole country); otherwise the ids go in chunks, so a URL never
  * grows past what the gateway accepts.
  */
-async function forPros(label: string, ids: string[] | null, build: Build, columns: string[]): Promise<Row[]> {
-  if (ids === null) return selectWithFallback(label, build, columns)
+async function forPros(label: "hours" | "works" | "reviews" | "prices" | "listings", ids: string[] | null, build: Build, columns: string[]): Promise<Row[]> {
+  const load = (part: string[] | null) => selectWithFallback(label, (c) => readPages<Row>(() => {
+    const query = build(c)
+    return part ? query.in("pro_id", part) : query
+  }, catalogOrder[label]), columns)
+  if (ids === null) return load(null)
   if (!ids.length) return []
   const chunks: string[][] = []
   for (let i = 0; i < ids.length; i += 80) chunks.push(ids.slice(i, i + 80))
-  const parts = await Promise.all(chunks.map((part) => selectWithFallback(label, (c) => build(c).in("pro_id", part), columns)))
-  return parts.flat()
+  const rows: Row[] = []
+  // Bound concurrent requests even when a city has thousands of partners.
+  for (let i = 0; i < chunks.length; i += 3) {
+    const parts = await Promise.all(chunks.slice(i, i + 3).map(load))
+    for (const part of parts) rows.push(...part)
+  }
+  return rows
 }
 
 /** Opening hours of the spas among these rows: a spa card says whether it is open now. */
 async function spaHours(proRows: Row[]): Promise<Row[]> {
   const ids = proRows.filter((p) => p.kind === "spa").map((p) => String(p.id))
-  if (!ids.length) return []
-  const { data, error } = await supabase.from("working_hours").select("pro_id, weekday, start_min, end_min").in("pro_id", ids)
-  return error ? [] : ((data ?? []) as Row[])
+  return forPros("hours", ids, (c) => supabase.from("working_hours").select(c), ["pro_id, weekday, start_min, end_min"])
+    .catch(() => [])
 }
 
 /** Interest over 30 days: an RPC on the web (work_stats_30d()). Without it every post ranks as "average appeal". */
 async function loadStats(): Promise<Row[]> {
-  const viaRpc = await supabase.rpc("work_stats_30d")
+  const viaRpc = await readPages(() => supabase.rpc("work_stats_30d"), catalogOrder.stats)
   if (!viaRpc.error) return (viaRpc.data ?? []) as Row[]
-  const viaView = await supabase.from("work_stats_30d").select("*")
+  const viaView = await readPages(() => supabase.from("work_stats_30d").select("*"), catalogOrder.stats)
   return viaView.error ? [] : ((viaView.data ?? []) as Row[])
 }
 
@@ -139,32 +148,38 @@ async function loadStats(): Promise<Row[]> {
  * server, and only their works, prices and reviews. `city` null is the whole
  * country. The viewer's own profile always comes along, listed or not.
  */
-export async function loadPublic(ownId: string | null, city: string | null): Promise<PublicData> {
+export async function loadPublic(ownId: string | null, city: string | null) {
   const [proRows, ownPro] = await Promise.all([
     selectWithFallback(
       "pros",
-      (c) => {
+      (c) => readPages(() => {
         const q = supabase.from("pros").select(c).eq("published", true).is("suspended_at", null)
         return city ? q.eq("city", city) : q
-      },
+      }, catalogOrder.pros),
       PRO_COLUMNS,
     ),
     // The freelancer's own profile, which is not listed until it is published.
     ownId ? selectWithFallback("own pro", (c) => supabase.from("pros").select(c).eq("id", ownId), PRO_COLUMNS) : Promise.resolve([] as Row[]),
   ])
   const own = (ownPro as Row[])[0] ?? null
-  if (own && !proRows.some((p) => p.id === own.id)) proRows.push(own)
+  // Unpublished, suspended or outside this city. This profile belongs in the
+  // signed-in view only, never in the device-wide city cache.
+  const extra = own && !proRows.some((p) => p.id === own.id) ? own : null
+  if (extra) proRows.push(extra)
   const ids = city ? proRows.map((p) => String(p.id)) : null
 
   const [workRows, reviewRows, priceRows, listingRows, statRows, hourRows] = await Promise.all([
-    forPros("works", ids, (c) => supabase.from("works").select(c).order("sort_order"), [WORK_FULL, WORK_BASE]),
-    forPros("reviews", ids, (c) => supabase.from("reviews").select(c).is("hidden_at", null).order("created_at", { ascending: false }), REVIEW_COLUMNS),
+    // RLS permits owners and admins to see hidden works. The catalogue is
+    // shared with guests on this phone. Studio has a separate listMyWorks.
+    forPros("works", ids, (c) => supabase.from("works").select(c).is("hidden_at", null), [WORK_FULL, WORK_BASE]),
+    forPros("reviews", ids, (c) => supabase.from("reviews").select(c).is("hidden_at", null), REVIEW_COLUMNS),
     forPros("prices", ids, (c) => supabase.from("pro_service_prices").select(c), [PRICE_NOTE_COLUMNS, PRICE_COLUMNS]),
     forPros("listings", ids, (c) => supabase.from("pro_services").select(c), [LISTING_COLUMNS]),
     loadStats(),
     spaHours(proRows),
   ])
-  return assemble(proRows, workRows, reviewRows, priceRows, listingRows, statRows, hourRows)
+  const data = assemble(proRows, workRows, reviewRows, priceRows, listingRows, statRows, hourRows)
+  return { data, cache: forSharedCache(data, extra?.id ?? null) }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -179,8 +194,8 @@ export async function loadOnePro(slugOrId: string): Promise<PublicData | null> {
   if (!row) return null
   const ids = [String(row.id)]
   const [workRows, reviewRows, priceRows, listingRows, hourRows] = await Promise.all([
-    forPros("works", ids, (c) => supabase.from("works").select(c).order("sort_order"), [WORK_FULL, WORK_BASE]),
-    forPros("reviews", ids, (c) => supabase.from("reviews").select(c).is("hidden_at", null).order("created_at", { ascending: false }), REVIEW_COLUMNS),
+    forPros("works", ids, (c) => supabase.from("works").select(c).is("hidden_at", null), [WORK_FULL, WORK_BASE]),
+    forPros("reviews", ids, (c) => supabase.from("reviews").select(c).is("hidden_at", null), REVIEW_COLUMNS),
     forPros("prices", ids, (c) => supabase.from("pro_service_prices").select(c), [PRICE_NOTE_COLUMNS, PRICE_COLUMNS]),
     forPros("listings", ids, (c) => supabase.from("pro_services").select(c), [LISTING_COLUMNS]),
     spaHours([row]),
@@ -193,6 +208,7 @@ export async function proOfWork(slugOrId: string): Promise<string | null> {
   const { data } = await supabase
     .from("works")
     .select("pro_id")
+    .is("hidden_at", null)
     .eq(UUID.test(slugOrId) ? "id" : "slug", slugOrId)
     .maybeSingle()
   return ((data as Row | null)?.pro_id as string | undefined) ?? null
@@ -215,10 +231,7 @@ export function mergePublic(base: PublicData, extra: PublicData): PublicData {
 
 function assemble(proRows: Row[], workRows: Row[], reviewRows: Row[], priceRows: Row[], listingRows: Row[], statRows: Row[], hourRows: Row[] = []): PublicData {
   const pros = proRows.map(toPro)
-  for (const pro of pros) {
-    if (pro.kind !== "spa") continue
-    pro.openingHours = hourRows.filter((h) => h.pro_id === pro.uuid).map((h) => ({ weekday: Number(h.weekday), startMin: Number(h.start_min), endMin: Number(h.end_min) }))
-  }
+  attachSpaHours(pros, hourRows)
   const slugOf = new Map(pros.map((p) => [p.uuid, p.id]))
 
   // Works of freelancers who are neither listed nor the viewer are not shown.
@@ -239,21 +252,7 @@ function assemble(proRows: Row[], workRows: Row[], reviewRows: Row[], priceRows:
     reply: row.reply ?? undefined,
   }))
 
-  const services: ProService[] = listingRows.filter((row) => slugOf.has(row.pro_id)).map((row) => {
-    const slug = slugOf.get(row.pro_id) ?? row.pro_id
-    return {
-      id: `${slug}:${row.template_id}`,
-      proId: slug,
-      templateId: row.template_id,
-      active: Boolean(row.active),
-      prices: Object.fromEntries(
-        priceRows.filter((p) => p.pro_id === row.pro_id && p.template_id === row.template_id).map((p) => [p.variant_id, p.price]),
-      ),
-      notes: Object.fromEntries(
-        priceRows.filter((p) => p.pro_id === row.pro_id && p.template_id === row.template_id && p.note).map((p) => [p.variant_id, String(p.note)]),
-      ),
-    }
-  })
+  const services = assembleServices(listingRows.filter((row) => slugOf.has(row.pro_id)), priceRows, slugOf)
 
   const stats: Record<string, WorkStats> = {}
   for (const row of statRows) {

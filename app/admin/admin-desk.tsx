@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -685,6 +687,7 @@ function AiDecisionCard({
   item: AiDecisionItem
   onOverride: (id: string, decision: string, note: string) => Promise<void>
 }) {
+  const now = useNow()
   const [open, setOpen] = React.useState(false)
   const [note, setNote] = React.useState("")
   const [busy, setBusy] = React.useState(false)
@@ -710,7 +713,7 @@ function AiDecisionCard({
           <span className="text-body font-semibold">{item.proName}</span>
         )}
         <span className="ml-auto text-label text-muted" title={new Date(item.createdAt).toLocaleString("vi-VN")}>
-          {timeAgo(item.createdAt)}
+          {timeAgo(item.createdAt, now)}
         </span>
       </div>
       {item.workTitle && <p className="mt-1 text-meta text-ink-soft">Bài: {item.workTitle}</p>}
@@ -738,7 +741,7 @@ function AiDecisionCard({
             {" "}
             · AI {item.suggestion ? "gợi ý" : "quyết"} “{DECISION_LABEL[item.decision] ?? item.decision}”, {item.overriddenBy ?? "nhân viên"}{" "}
             {item.suggestion ? "quyết" : "đổi thành"} “
-            {DECISION_LABEL[item.overrideDecision ?? ""] ?? item.overrideDecision}” {timeAgo(item.overriddenAt)}
+            {DECISION_LABEL[item.overrideDecision ?? ""] ?? item.overrideDecision}” {timeAgo(item.overriddenAt, now)}
             {item.overrideNote ? `: ${item.overrideNote}` : ""}
           </>
         )}
@@ -783,6 +786,7 @@ function AiDecisionCard({
 }
 
 function CheckCard({ check, onDecide }: { check: PendingCheck; onDecide: (approve: boolean, reason: string) => Promise<unknown> }) {
+  const now = useNow()
   const [reason, setReason] = React.useState("")
   return (
     <Card className="p-4">
@@ -791,7 +795,7 @@ function CheckCard({ check, onDecide }: { check: PendingCheck; onDecide: (approv
           {check.proName}
         </Link>
       </p>
-      <p className="mt-0.5 text-label text-muted">Gửi {timeAgo(check.createdAt)}</p>
+      <p className="mt-0.5 text-label text-muted">Gửi {timeAgo(check.createdAt, now)}</p>
 
       {/* What the model actually said, so the decision is made on evidence. */}
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-meta sm:grid-cols-4">
@@ -856,6 +860,7 @@ const REPORT_REASON: Record<string, string> = {
  * travel-fee compensation instead; both sides are told.
  */
 function ReportCard({ report: r, run }: { report: AdminReport; run: Run }) {
+  const now = useNow()
   const [note, setNote] = React.useState("")
   const open = r.status === "open" || r.status === "reviewing"
   const claim = r.claim
@@ -869,8 +874,8 @@ function ReportCard({ report: r, run }: { report: AdminReport; run: Run }) {
       </div>
       <p className="mt-0.5 text-label text-muted">
         {r.reporter}
-        {r.target && ` → ${r.target}`} · {timeAgo(r.createdAt)}
-        {r.updatedAt !== r.createdAt && ` · cập nhật ${timeAgo(r.updatedAt)}`}
+        {r.target && ` → ${r.target}`} · {timeAgo(r.createdAt, now)}
+        {r.updatedAt !== r.createdAt && ` · cập nhật ${timeAgo(r.updatedAt, now)}`}
         {r.bookingId && (
           <>
             {" · "}

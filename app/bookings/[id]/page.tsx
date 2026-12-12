@@ -1,5 +1,10 @@
 "use client"
 
+import { bookingActions } from "@/lib/booking-actions"
+import { paymentView, type PaymentState } from "@/lib/payments/checkout"
+import { rebookHref } from "@/lib/service-cart"
+import { useNow } from "@/lib/clock"
+
 import { BookingPayment } from "@/components/booking-payment"
 import * as React from "react"
 import Image from "next/image"
@@ -21,7 +26,6 @@ import {
   NoShowDispute,
   ReviewCustomer,
   VoucherPanel,
-  useNow,
 } from "@/components/booking-extras"
 import { FEE_BLOCK_REASON, FeeDueCard, useFeeOwed } from "@/components/fee-due"
 import { PriceBreakdown } from "@/components/price-breakdown"
@@ -60,6 +64,7 @@ function BookingDetail() {
   const { bookings, session } = state
   const act = useAct()
   const booking = bookings.find((b) => b.id === id)
+  const [payment, setPayment] = React.useState<PaymentState | null>(null)
   const [confirmCancel, setConfirmCancel] = React.useState(false)
   const [confirmDecline, setConfirmDecline] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -91,12 +96,12 @@ function BookingDetail() {
       />
     )
   }
+  const { online, waiting, unverified, amount } = paymentView(booking, payment)
   const image = bookingImage(state, booking)
-  const active = booking.status === "pending" || booking.status === "confirmed"
+  const { active, canCancel, canStart, canComplete } = bookingActions(booking.status, bookingTimes(booking).startsAt.getTime(), now)
   const run = (fn: () => Promise<{ error?: string }>, done?: string) =>
     void act(fn, done).then((message) => setError(message))
-  const started = bookingTimes(booking).startsAt.getTime() <= now
-  const freeCancel = hoursUntilStart(booking.date, booking.time) >= POLICY.freeCancelHours
+  const freeCancel = hoursUntilStart(booking.date, booking.time, new Date(now)) >= POLICY.freeCancelHours
 
   const onLocation = Boolean(getTemplate(booking.templateId)?.onLocation)
 
@@ -183,9 +188,16 @@ function BookingDetail() {
         )}
       </Card>
 
-      <BookingPayment id={booking.id} customer={!isPro} />
-      <PriceBreakdown quote={booking.quote} paymentMethod={booking.paymentMethod} forPro={isPro} discount={booking.discount} />
-      {isCustomer && <VoucherPanel booking={booking} />}
+      {booking.status !== "pending" && <BookingPayment
+        key={`${booking.id}:${booking.status}:${Boolean(booking.paidAt)}`}
+        id={booking.id} customer={!isPro} onChange={setPayment}
+      />}
+      <PriceBreakdown
+        quote={booking.quote} paymentMethod={online ? "online" : "cash"} waitingForQr={waiting}
+        unverified={unverified} forPro={isPro} discount={Math.max(0, booking.quote.total - amount)}
+        closed={!active && booking.status !== "completed"} received={Boolean(booking.paidAt)}
+      />
+      {isCustomer && !waiting && !online && !booking.paidAt && <VoucherPanel booking={booking} />}
 
       {error && (
         <p role="alert" className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-body text-danger">
@@ -204,7 +216,7 @@ function BookingDetail() {
       {isPro && booking.status === "pending" && <CustomerHistory booking={booking} />}
 
       {isCustomer && booking.status === "pending" && <CustomerConfirmWait booking={booking} proName={pro.name} />}
-      {isCustomer && <CustomerFinish booking={booking} />}
+      {isCustomer && <CustomerFinish booking={booking} waitingForQr={waiting} />}
       {isCustomer && <NoShowDispute booking={booking} />}
 
       {isCustomer && active && (
@@ -227,15 +239,15 @@ function BookingDetail() {
 
       {/* Once the time has come, the job is done or the freelancer did not
           come (CustomerFinish above); cancelling is for before. */}
-      {isCustomer && active && !started && (
+      {isCustomer && canCancel && (
         <div className="space-y-2">
           <p className="flex gap-2 text-label text-muted">
             <Info className="mt-0.5 size-3.5 shrink-0" />
-            {freeCancel
-              ? `Huỷ trước giờ hẹn không mất phí${booking.paymentMethod === "online" ? ", hoàn 100% tiền đã thanh toán" : ""}. Nên huỷ sớm để người làm kịp sắp xếp.`
-              : booking.paymentMethod === "online"
-                ? `Đã quá hạn huỷ miễn phí. Nếu huỷ, ${Math.round(POLICY.lateCancelRate * 100)}% giá trị lịch hẹn được chuyển cho ${pro.name} để bù thời gian giữ lịch.`
-                : `Đã sát giờ hẹn (dưới ${POLICY.freeCancelHours} tiếng). Huỷ vẫn không mất phí, nhưng hãy báo ${pro.name} sớm để họ sắp xếp lại; huỷ sát giờ nhiều lần có thể bị hạn chế tài khoản.`}
+            {online
+              ? "Nếu huỷ, mở lại chi tiết lịch và chọn Yêu cầu hoàn tiền để gửi thông tin nhận tiền. Liên hệ hỗ trợ nếu cần đối soát."
+              : freeCancel
+                ? "Huỷ trước giờ hẹn không mất phí. Nên huỷ sớm để người làm kịp sắp xếp."
+                : `Đã sát giờ hẹn (dưới ${POLICY.freeCancelHours} tiếng). Huỷ vẫn không mất phí, nhưng hãy báo ${pro.name} sớm. Huỷ sát giờ nhiều lần có thể bị hạn chế tài khoản.`}
           </p>
           {!booking.rescheduleTo && !booking.lines && <ProposeNewTime booking={booking} />}
           {/* Cancelling is possible, not the point of the page: a text button,
@@ -308,17 +320,26 @@ function BookingDetail() {
               ) : (
                 <MessageButton booking={booking} label="Nhắn khách" className="h-12" />
               )}
-              {/* complete_booking refuses it before the start time; say so before the tap. */}
-              <Button
+              {booking.status === "confirmed" && (
+                <Button size="lg" disabled={!canStart || waiting} onClick={() => run(() => actions.setBookingStatus(booking.id, "in_progress"), "Đã bắt đầu làm")}>
+                  Bắt đầu làm
+                </Button>
+              )}
+              {(booking.status === "in_progress" || canComplete) && <Button
                 size="lg"
-                disabled={!started}
+                className={booking.status === "confirmed" ? "col-span-2" : undefined}
+                variant={booking.status === "confirmed" ? "outline" : "primary"}
+                disabled={!canComplete || waiting}
                 onClick={() => run(() => actions.setBookingStatus(booking.id, "completed"), "Đã đánh dấu hoàn thành")}
               >
                 Đánh dấu hoàn thành
-              </Button>
+              </Button>}
             </div>
           )}
-          {isPro && (booking.status === "confirmed" || booking.status === "in_progress") && !started && (
+          {isPro && booking.status === "confirmed" && !canStart && (
+            <p className="mt-2 text-center text-meta text-muted">Bấm bắt đầu khi đã tới nơi, từ 15 phút trước giờ hẹn.</p>
+          )}
+          {isPro && booking.status === "in_progress" && !canComplete && (
             <p className="mt-2 text-center text-meta text-muted">
               Bấm hoàn thành được từ {booking.time}, {formatDateLong(booking.date)}.
             </p>
@@ -331,16 +352,16 @@ function BookingDetail() {
           customer who was not there. */}
       {isPro && active && <ProTrouble booking={booking} onError={setError} />}
       {isPro && <ReviewCustomer booking={booking} />}
-      {booking.rescheduleTo && active && ((isCustomer && booking.rescheduleBy === "pro") || (isPro && booking.rescheduleBy === "customer")) && (
+      {booking.rescheduleTo && canCancel && ((isCustomer && booking.rescheduleBy === "pro") || (isPro && booking.rescheduleBy === "customer")) && (
         <RescheduleOffer booking={booking} from={isCustomer ? booking.proName : booking.customerName} onError={setError} />
       )}
-      {booking.rescheduleTo && active && ((isCustomer && booking.rescheduleBy === "customer") || (isPro && booking.rescheduleBy === "pro")) && (
+      {booking.rescheduleTo && canCancel && ((isCustomer && booking.rescheduleBy === "customer") || (isPro && booking.rescheduleBy === "pro")) && (
         <p className="text-center text-meta text-muted">
           Đã đề nghị đổi sang {localTime(booking.rescheduleTo)}, {formatDateLong(localDate(booking.rescheduleTo))}. Đang chờ bên kia trả lời.
         </p>
       )}
-      <PaymentReceipt booking={booking} isPro={isPro} />
-      {isCustomer && <AddOnServices booking={booking} />}
+      {!unverified && !waiting && (!online || booking.paidAt) && <PaymentReceipt booking={booking} isPro={isPro} />}
+      {isCustomer && !waiting && !online && <AddOnServices booking={booking} />}
       {isPro && <ProNoShowDispute booking={booking} />}
 
       {!active && isCustomer && (booking.status === "declined" || booking.status === "expired") && (
@@ -351,7 +372,7 @@ function BookingDetail() {
       {!active && isCustomer && booking.status !== "declined" && booking.status !== "expired" && (
         <div className="grid grid-cols-2 gap-2">
           {/* Written but still blind: it can be changed until it is published or the 14 days end. */}
-          {booking.status === "completed" && !booking.review?.publishedAt && reviewWindow(booking.completedAt, new Date()).open ? (
+          {booking.status === "completed" && !booking.review?.publishedAt && reviewWindow(booking.completedAt, new Date(now)).open ? (
             <ButtonLink href={`/bookings/${booking.id}/review`} variant="outline">
               {booking.review ? "Sửa đánh giá" : "★ Đánh giá"}
             </ButtonLink>
@@ -360,7 +381,7 @@ function BookingDetail() {
               Xem hồ sơ
             </ButtonLink>
           )}
-          <ButtonLink href={`/book/${booking.proId}?service=${booking.templateId}&variant=${booking.variantId}`}>Đặt lại</ButtonLink>
+          <ButtonLink href={rebookHref(booking)}>Đặt lại</ButtonLink>
         </div>
       )}
       {/* Chat comes with the match: open while accepted and not over. */}
@@ -399,11 +420,7 @@ function BookingDetail() {
  * lets the request lapse. The customer sees the real deadline, not a promise.
  */
 function CustomerConfirmWait({ booking, proName }: { booking: Booking; proName: string }) {
-  const [now, setNow] = React.useState(() => Date.now())
-  React.useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
+  const now = useNow()
   const deadline = Date.parse(booking.confirmBy)
   if (!Number.isFinite(deadline)) return null
   const minutes = Math.max(0, Math.round((deadline - now) / 60000))
@@ -418,7 +435,7 @@ function CustomerConfirmWait({ booking, proName }: { booking: Booking; proName: 
         <MessageSquare className="mt-0.5 size-3.5 shrink-0" />
         <span>
           {proName} xem lịch và bấm nhận trong app trước {localTime(booking.confirmBy)}. Nhận rồi thì hai bên nhắn tin, gọi
-          được cho nhau. Không ai nhận thì lịch tự huỷ{booking.paymentMethod === "online" ? " và tiền được hoàn 100%" : ""}, bạn
+          được cho nhau. Không ai nhận thì lịch tự huỷ, bạn
           không mất gì.
         </span>
       </p>
@@ -516,25 +533,23 @@ function ProTrouble({ booking, onError }: { booking: Booking; onError: (message:
 
   // mark_no_show refuses until 15 minutes after the start, so the button waits
   // as long. A clock keeps it appearing without a reload.
-  const [now, setNow] = React.useState(() => Date.now())
-  React.useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
-  const noShowFrom = Date.parse(toTimestamptz(booking.date, booking.time)) + NO_SHOW_WAIT_MINUTES * 60_000
+  const now = useNow()
+  const start = bookingTimes(booking).startsAt.getTime()
+  const { canCancel } = bookingActions(booking.status, start, now)
+  const noShowFrom = start + NO_SHOW_WAIT_MINUTES * 60_000
   const canReportNoShow = booking.status !== "pending" && now >= noShowFrom
   const travelFee = booking.quote.travelFee
 
-  if (mode === "none") {
+  if (mode === "none" || (!canCancel && mode !== "noshow") || (mode === "reschedule" && booking.rescheduleTo)) {
     return (
       <div className="flex flex-wrap gap-3 text-meta">
-        {!booking.lines && (
+        {canCancel && !booking.lines && !booking.rescheduleTo && (
           <button type="button" className="text-muted underline underline-offset-2" onClick={() => setMode("reschedule")}>
             Đề nghị đổi giờ
           </button>
         )}
         {/* cancel_booking refuses from the start time: after that the job ends by completion or a no-show. */}
-        {now < Date.parse(toTimestamptz(booking.date, booking.time)) && (
+        {canCancel && (
           <button type="button" className="text-muted underline underline-offset-2" onClick={() => setMode("cancel")}>
             Huỷ job này
           </button>
@@ -560,7 +575,7 @@ function ProTrouble({ booking, onError }: { booking: Booking; onError: (message:
               aria-label="Ngày mới"
               className={cn(inputClass, "text-body")}
               value={date}
-              min={todayISO()}
+              min={todayISO(now)}
               onChange={(e) => setDate(e.target.value)}
             />
             <input

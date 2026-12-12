@@ -15,7 +15,7 @@ export function PartnerProgress() {
     let live = true
     void fetchPartnerSetup().then((data) => { if (live) { setSetup(data); setError(null) } }).catch((e: Error) => { if (live) setError(e.message) })
     return () => { live = false }
-  }, [state.session?.proId, state.myServices, state.works])
+  }, [state.session?.proId, state.myServices, state.myWorks])
   if (error) return <p role="alert" className="mb-4 text-body text-danger">{error}</p>
   if (!setup?.profile) return null
   const steps = partnerProgress(setup, state.platform?.studioBookingOpen)

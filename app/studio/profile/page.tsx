@@ -132,7 +132,7 @@ function ProfileTrust() {
           ))}
         </ul>
         <p className="mt-2 text-label text-muted">
-          Đánh giá hiện khi bạn cũng đã đánh giá khách, hoặc sau 14 ngày. Bạn không thể xoá hay sửa đánh giá, chỉ trả lời công khai một lần.
+          Đánh giá của khách hiện ngay khi gửi. Bạn không thể xoá hay sửa đánh giá, chỉ trả lời công khai một lần.
           Đánh giá vi phạm có thể báo cáo cho 360dep.
         </p>
       </section>

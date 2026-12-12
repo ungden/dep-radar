@@ -1,8 +1,10 @@
+import { cache } from "react"
 import type { Metadata, Viewport } from "next"
 import "@fontsource-variable/inter"
 import "@fontsource-variable/fraunces"
 import "./globals.css"
 
+import { ServerClock } from "@/lib/clock"
 import { AppShell } from "@/components/layout/app-shell"
 import { SITE_URL } from "@/lib/env"
 import { UnregisterServiceWorker } from "@/components/register-sw"
@@ -48,6 +50,9 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 }
 
+// Keep the timestamp stable across server render retries for this request.
+const requestTime = cache(() => Date.now())
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // One server read per navigation feeds every screen; see lib/api/snapshot.ts.
   // The desk reads its own data; it only needs who is signed in (middleware sets x-pathname).
@@ -64,7 +69,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
         <UnregisterServiceWorker />
         <StoreProvider snapshot={snapshot}>
-          <AppShell>{children}</AppShell>
+          <ServerClock initial={requestTime()}>
+            <AppShell>{children}</AppShell>
+          </ServerClock>
           <ReferralCapture />
         </StoreProvider>
       </body>

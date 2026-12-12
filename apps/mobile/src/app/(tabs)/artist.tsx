@@ -57,12 +57,15 @@ export default function Artists() {
   const needle = fold(query.trim())
   // Nothing to measure from yet: the next best order, until the customer shares where they are.
   const order = sort === "near" && !app.located ? "rated" : sort
-  const shown = sortArtists(
-    people.filter(({ pro }) => {
-      if (needle && !fold(pro.name).includes(needle)) return false
-      return !chosen || browse.services.some((s) => s.proId === pro.id && s.templateId === chosen.id && s.active && Object.keys(s.prices).length)
-    }),
-    order,
+  const shown = React.useMemo(
+    () => sortArtists(
+      people.filter(({ pro }) => {
+        if (needle && !fold(pro.name).includes(needle)) return false
+        return !chosen || browse.servicesByPro.get(pro.id)?.some((s) => s.templateId === chosen.id && s.active && Object.keys(s.prices).length)
+      }),
+      order,
+    ),
+    [people, needle, chosen, browse.servicesByPro, order],
   )
   const sorts = app.locationDenied ? ARTIST_SORTS.filter((s) => s.id !== "near") : ARTIST_SORTS
   const pickSort = (id: ArtistSort) => {
@@ -71,19 +74,24 @@ export default function Artists() {
   }
 
   // Work of the chosen service first, so the card answers "how do they do this".
-  const photosOf = (proId: string) => {
-    if (!chosen) return browse.photosOf.get(proId) ?? []
-    return [...browse.works]
-      .filter((w) => w.proId === proId && w.images[0])
-      .sort((a, b) => Number(b.templateId === chosen.id) - Number(a.templateId === chosen.id))
-      .slice(0, 3)
-      .map((w) => w.images[0])
-  }
+  const photos = React.useMemo(() => {
+    if (!chosen) return browse.photosOf
+    const byPro = new Map<string, string[]>()
+    for (const matching of [true, false]) {
+      for (const work of browse.works) {
+        if ((work.templateId === chosen.id) !== matching || !work.images[0]) continue
+        const list = byPro.get(work.proId) ?? []
+        if (list.length < 3) list.push(work.images[0])
+        byPro.set(work.proId, list)
+      }
+    }
+    return byPro
+  }, [browse.photosOf, browse.works, chosen])
 
   // Named on the card: the chosen service first, then the rest.
   const servicesOf = (proId: string) =>
-    browse.services
-      .filter((s) => s.proId === proId && s.active && Object.keys(s.prices).length)
+    (browse.servicesByPro.get(proId) ?? [])
+      .filter((s) => s.active && Object.keys(s.prices).length)
       .map((s) => getTemplate(s.templateId))
       .filter((t) => t !== undefined && !t.addon)
       .sort((a, b) => Number(b?.id === chosen?.id) - Number(a?.id === chosen?.id))
@@ -166,8 +174,8 @@ export default function Artists() {
         renderItem={({ item: { pro, km } }) => (
           <ArtistCard
             pro={pro}
-            photos={photosOf(pro.id)}
-            photoCount={browse.works.filter((w) => w.proId === pro.id && w.images[0]).length}
+            photos={photos.get(pro.id) ?? []}
+            photoCount={browse.photoCounts.get(pro.id) ?? 0}
             services={servicesOf(pro.id)}
             illustrationOf={chosen?.category ?? pro.categories[0] ?? "nail"}
             price={browse.priceOf(pro.id, chosen?.id)}
@@ -180,13 +188,13 @@ export default function Artists() {
             <Press
               onPress={() => router.push(chosen ? { pathname: "/yeu-cau/moi", params: { template: chosen.id } } : "/yeu-cau/moi")}
               accessibilityRole="button"
-              accessibilityLabel="Đặt theo dịch vụ, Artist sẽ vào nhận đơn"
+              accessibilityLabel="Đặt theo nhu cầu, Artist phù hợp sẽ nhận"
               style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 18, marginTop: 20, marginBottom: 8, borderRadius: radius.lg, backgroundColor: colors.highlightSoft }}
             >
               <View style={{ flex: 1, gap: 2 }}>
                 <Txt w={700}>Chưa thấy Artist hợp ý?</Txt>
                 <Txt v="meta" color={colors.inkSoft}>
-                  Đặt theo dịch vụ, Artist sẽ vào nhận đơn.
+                  Đặt theo nhu cầu, Artist phù hợp sẽ nhận.
                 </Txt>
               </View>
               <View style={{ minHeight: 34, paddingHorizontal: 14, borderRadius: radius.full, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }}>
@@ -213,7 +221,7 @@ export default function Artists() {
             <EmptyState
               title={chosen ? `Chưa có Artist làm ${chosen.name}${where}` : `Chưa có Artist nào${where}`}
               text="Bạn vẫn đặt được theo dịch vụ, Artist mới vào sẽ thấy đơn của bạn."
-              action="Đặt theo dịch vụ"
+              action="Đặt theo nhu cầu"
               onAction={() => router.push(chosen ? { pathname: "/yeu-cau/moi", params: { template: chosen.id } } : "/yeu-cau/moi")}
             />
           )

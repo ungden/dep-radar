@@ -22,6 +22,22 @@ describe("live studio settings", () => {
       expect(serviceOffers({ ...input, studioBookingOpen: open }).length > 0).toBe(open)
     }
   })
+  it("uses the web server snapshot until focus or the next poll", async () => {
+    vi.useFakeTimers()
+    const read = vi.fn().mockResolvedValue(true)
+    let focus = () => {}
+    const stop = watchStudioBookingSetting({
+      readOnStart: false, read, isActive: () => true, onChange: vi.fn(),
+      subscribeFocus: (sync) => { focus = sync; return () => {} },
+    })
+    expect(read).not.toHaveBeenCalled()
+    focus()
+    focus()
+    expect(read).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(read).toHaveBeenCalledTimes(2)
+    stop()
+  })
   it("refreshes on launch, each minute and foreground; failures retain the last value", async () => {
     vi.useFakeTimers()
     let focus = () => {}

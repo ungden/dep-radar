@@ -13,6 +13,8 @@ import { toE164 } from "./phone"
 export const PHONE_EMAIL_DOMAIN = "sdt.360dep.vn"
 
 export const MIN_PASSWORD_LENGTH = 8
+/** Supabase Auth uses bcrypt, whose input limit is measured in UTF-8 bytes. */
+export const MAX_PASSWORD_BYTES = 72
 
 export type Identifier = { kind: "phone"; phone: string } | { kind: "email"; email: string } | { kind: "invalid" }
 
@@ -42,6 +44,9 @@ export function maskEmail(email: string) {
 /** Why a new password is refused, or null. */
 export function passwordProblem(password: string): string | null {
   if (password.length < MIN_PASSWORD_LENGTH) return `Mật khẩu cần ít nhất ${MIN_PASSWORD_LENGTH} ký tự.`
+  if (password.length > MAX_PASSWORD_BYTES || new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) {
+    return `Mật khẩu dài tối đa ${MAX_PASSWORD_BYTES} byte. Chữ có dấu và emoji có thể chiếm nhiều byte.`
+  }
   if (/^\d+$/.test(password)) return "Mật khẩu không nên chỉ có số."
   return null
 }

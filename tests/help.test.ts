@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { buildPrompt, cleanAnswer, fallbackAnswer } from "@/lib/help/assistant"
 import { HELP_ENTRIES, HELP_TOPICS, entriesFor, getEntry } from "@/lib/help/knowledge"
 import { fold, maskPersonal, searchHelp } from "@/lib/help/search"
+import { SUPPORT_ZALO } from "@/lib/launch"
 import { POLICY, TRAVEL_FEE_SUMMARY } from "@/lib/pricing"
 
 describe("help centre content", () => {
@@ -31,6 +32,11 @@ describe("help centre content", () => {
       expect(a, e.id).not.toMatch(/hoan 100|duoc hoan tien|360dep (se )?hoan tien|360dep (se )?boi thuong/)
     }
     expect(getEntry("k-hoan-tien")!.a).toMatch(/không có hoàn tiền/)
+  })
+
+  it("distinguishes the official booking QR from a direct payment", () => {
+    expect(getEntry("k-tra-tien")!.a).toMatch(/Nếu có nút Tạo QR.*đừng trả thêm/)
+    expect(getEntry("k-hoan-tien")!.a).toContain("Yêu cầu hoàn tiền")
   })
 
   it("takes its numbers from the policy, not from memory", () => {
@@ -63,6 +69,13 @@ describe("help search", () => {
     expect(maskPersonal("mail a.b+c@gmail.com nhé")).toBe("mail [email] nhé")
     expect(maskPersonal("lịch 14:00 ngày 12/10, giá 350.000đ")).toBe("lịch 14:00 ngày 12/10, giá 350.000đ")
   })
+
+  it("removes labelled codes and IDs in full, including leading zeroes", () => {
+    expect(maskPersonal("OTP là 123 456, CCCD: 001 002 003 004, STK 123456789"))
+      .toBe("OTP là [đã ẩn], CCCD: [đã ẩn], STK [đã ẩn]")
+    expect(maskPersonal("001002003004")).toBe("[đã ẩn]")
+    expect(maskPersonal("Hà@example.com / +84 (0) 901 123 456")).toBe("[email] / [số điện thoại]")
+  })
 })
 
 describe("help assistant", () => {
@@ -74,23 +87,38 @@ describe("help assistant", () => {
   })
 
   it("drops sources that do not exist and refuses to call an unsourced answer covered", () => {
-    const a = cleanAnswer({ answer: "Được hoàn tiền.", sources: ["made-up"], covered: true, handoff: false }, "m")
+    const a = cleanAnswer({ answer: "Được hoàn tiền.", sources: ["made-up"], covered: true, handoff: false }, "m", "khach")
     expect(a.sources).toEqual([])
     expect(a.covered).toBe(false)
     expect(a.handoff).toBe(true)
-    const b = cleanAnswer({ answer: "Huỷ trước giờ hẹn không mất phí.", sources: ["k-huy", "k-huy"], covered: true, handoff: false }, "m")
+    expect(a.answer).not.toContain("Được hoàn tiền.")
+    const b = cleanAnswer({ answer: "Huỷ trước giờ hẹn không mất phí.", sources: ["k-huy", "k-huy"], covered: true, handoff: false }, "m", "khach")
     expect(b).toMatchObject({ sources: ["k-huy"], covered: true, handoff: false })
   })
 
+  it("withholds claims based on a source for the other audience", () => {
+    const raw = { answer: "Nạp vào ví.", sources: ["d-nap-tien"], covered: true }
+    const customer = cleanAnswer(raw, "m", "khach")
+    expect(customer).toMatchObject({ sources: [], covered: false, handoff: true })
+    expect(customer.answer).not.toContain(raw.answer)
+    expect(cleanAnswer(raw, "m", "doi-tac")).toMatchObject({ answer: raw.answer, covered: true })
+  })
+
+  it("distinguishes the help centre's Zalo from contact details a model guesses", () => {
+    const raw = { answer: "Gọi 0901123456", sources: ["lien-he-ho-tro"], covered: true }
+    expect(cleanAnswer(raw, "m", "khach")).toMatchObject({ covered: false, handoff: true })
+    expect(cleanAnswer({ ...raw, answer: "Nhắn Zalo " + SUPPORT_ZALO }, "m", "khach")).toMatchObject({ covered: true })
+  })
+
   it("accepts ids cited with the prompt's brackets", () => {
-    const a = cleanAnswer({ answer: "Không mất phí.", sources: ["[k-huy]", " k-doi-gio "], covered: true, handoff: false }, "m")
+    const a = cleanAnswer({ answer: "Không mất phí.", sources: ["[k-huy]", " k-doi-gio "], covered: true, handoff: false }, "m", "khach")
     expect(a.sources).toEqual(["k-huy", "k-doi-gio"])
     expect(a.covered).toBe(true)
   })
 
   it("survives a broken model answer", () => {
-    expect(cleanAnswer(null, "m").covered).toBe(false)
-    expect(cleanAnswer({ answer: 3 }, "m").answer.length).toBeGreaterThan(10)
+    expect(cleanAnswer(null, "m", "khach").covered).toBe(false)
+    expect(cleanAnswer({ answer: 3 }, "m", "khach").answer.length).toBeGreaterThan(10)
   })
 
   it("falls back to the closest entries without an AI", () => {

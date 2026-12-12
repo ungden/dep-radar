@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import { isSpa, listingLocationOpen } from "@/lib/launch"
 import { SPA, bedsLeftLabel, spaDirectionsLink } from "@/lib/spa"
 
@@ -75,17 +77,16 @@ function BookGate() {
 }
 
 /** A date the form can offer: today or one of the next 13 days. */
-function bookableDate(raw: string | null) {
+function bookableDate(raw: string | null, today: string) {
   if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null
-  const today = todayISO()
   return raw >= today && raw <= addDays(today, 13) ? raw : null
 }
 
 /** "22:00 24/09": the last moment a booking can be cancelled for free. */
-function freeCancelUntil(date: string, time: string) {
+function freeCancelUntil(date: string, time: string, now: number) {
   const until = new Date(Date.parse(toTimestamptz(date, time)) - POLICY.freeCancelHours * 3_600_000).toISOString()
   const [, m, d] = localDate(until).split("-")
-  return { passed: Date.parse(until) <= Date.now(), label: `${localTime(until)} ${d}/${m}` }
+  return { passed: Date.parse(until) <= now, label: `${localTime(until)} ${d}/${m}` }
 }
 
 function BookingFlow({ proId }: { proId: string }) {
@@ -116,7 +117,9 @@ function BookingFlow({ proId }: { proId: string }) {
 
   // A visitor who chose everything before signing in comes back through the
   // login page with the choices in the URL (see resumeUrl below).
-  const restoredDate = bookableDate(params.get("date"))
+  const now = useNow()
+  const today = todayISO(now)
+  const restoredDate = bookableDate(params.get("date"), today)
   const restoredTime = /^\d{2}:\d{2}$/.test(params.get("time") ?? "") ? params.get("time") : null
   const restoredArea = (() => {
     const c = params.get("city")
@@ -145,7 +148,7 @@ function BookingFlow({ proId }: { proId: string }) {
     return [{ templateId: initialService.templateId, variantId: initialVariant, quantity: v ? serviceQuantity(v, Number(params.get("qty")) || 1) : 1 }]
   })
   const [cartNote, setCartNote] = React.useState<{ templateId: string; text: string } | null>(null)
-  const [date, setDate] = React.useState(partner?.date ?? restoredDate ?? addDays(todayISO(), isSpa(pro) ? 0 : 1))
+  const [date, setDate] = React.useState(partner?.date ?? restoredDate ?? addDays(today, isSpa(pro) ? 0 : 1))
   const [pickedTime, setTime] = React.useState<string | null>(partner?.time ?? (restoredDate ? restoredTime : null))
   const [usageScope, setUsageScope] = React.useState<UsageScope>(params.get("usage") === "commercial" ? "commercial" : "personal")
   const [consentRepost, setConsentRepost] = React.useState(params.get("repost") === "1")
@@ -208,7 +211,7 @@ function BookingFlow({ proId }: { proId: string }) {
     window.scrollTo({ top: 0 })
   }, [step])
 
-  const days = Array.from({ length: 14 }, (_, i) => addDays(todayISO(), i))
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i))
 
   // The freelancer's real openings for this day, from their working hours. The
   // answer is tagged with what was asked, so a stale reply is simply ignored
@@ -241,7 +244,7 @@ function BookingFlow({ proId }: { proId: string }) {
     servicePrice: price,
     atHome,
     distanceKm: atHome && address ? travelDistanceKm(pro.city, pro.district, address.city, address.district) : null,
-    urgent: time ? isUrgent(date, time) : false,
+    urgent: time ? isUrgent(date, time, new Date(now)) : false,
   })
   const [quoteRetry, retryQuote] = React.useReducer((n: number) => n + 1, 0)
   const quoteKey = [slotKey, time, session?.phone, quoteRetry].join("|")
@@ -396,7 +399,7 @@ function BookingFlow({ proId }: { proId: string }) {
     )
   }
 
-  const cancel = time ? freeCancelUntil(date, time) : null
+  const cancel = time ? freeCancelUntil(date, time, now) : null
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -593,7 +596,7 @@ function BookingFlow({ proId }: { proId: string }) {
                       active ? "border-ink bg-subtle text-accent-dark" : "border-line-strong bg-surface text-ink hover:border-ink",
                     )}
                   >
-                    <span className="text-label text-muted">{d === todayISO() ? "Nay" : weekdayShort(d)}</span>
+                    <span className="text-label text-muted">{d === today ? "Nay" : weekdayShort(d)}</span>
                     <span className={cn("font-medium", active && "font-semibold")}>{parseISODate(d).getUTCDate()}</span>
                   </button>
                 )
@@ -623,7 +626,7 @@ function BookingFlow({ proId }: { proId: string }) {
             ) : (
               <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                 {slots.map((slot) => {
-                  const urgent = isUrgent(date, slot.time)
+                  const urgent = isUrgent(date, slot.time, new Date(now))
                   const active = slot.time === time
                   return (
                     <button

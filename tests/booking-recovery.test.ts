@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { createRoot, hydrateRoot, type Root } from "react-dom/client"
+import { renderToString } from "react-dom/server"
+import { rebookHref } from "@/lib/service-cart"
+import { ServerClock } from "@/lib/clock"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { addDays, todayISO, toTimestamptz } from "@/lib/utils"
 import type { AppState } from "@/lib/store"
@@ -35,6 +38,51 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove() })
 const render = async () => { await act(async () => { root.render(createElement(BookPage)) }) }
 
 describe("booking recovery", () => {
+  it("restores every service and quantity on rebook and checks availability at current prices", async () => {
+    const lines = [
+      { templateId: "nail-gel", variantId: "hand", quantity: 1 },
+      { templateId: "nail-design", variantId: "cat-eye", quantity: 10 },
+    ].map(line => ({ ...line, id: line.templateId, serviceName: "QA", variantLabel: "QA", durationMin: 10, servicePrice: 1 }))
+    const url = new URL(rebookHref({ ...lines[0], proId: "qa", lines }), "http://localhost")
+    expect(url.pathname).toBe("/book/qa")
+    mocks.params = url.searchParams
+    mocks.state.proServices = lines.map(line => ({ id: line.id, proId: "qa", active: true, templateId: line.templateId, prices: { [line.variantId]: 100000 } }))
+    await render()
+    expect(mocks.slots.mock.calls[0][0].items).toEqual([
+      { template: "nail-gel", variant: "hand", quantity: 1 },
+      { template: "nail-design", variant: "cat-eye", quantity: 10 },
+    ])
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+  it("preserves the main quantity for older appointments without line details", () => {
+    const url = new URL(rebookHref({ proId: "qa", templateId: "photo-phone", variantId: "60m", quantity: 2 }), "http://localhost")
+    expect(url.searchParams.get("cart")).toBe("photo-phone/60m:2")
+  })
+  it("hydrates the same calendar and requests the same day when the device clock is a day ahead", async () => {
+    await act(async () => root.unmount())
+    mocks.params.delete("date")
+    mocks.params.delete("time")
+    const initial = Date.parse("2026-12-12T16:59:59Z") // 23:59:59 in Vietnam
+    const page = createElement(ServerClock, { initial }, createElement(BookPage))
+    const onRecoverableError = vi.fn()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(initial)
+      host.innerHTML = renderToString(page)
+      const heading = host.querySelector("h1")
+      expect(heading).not.toBeNull()
+      vi.setSystemTime(initial + 36 * 3_600_000)
+      await act(async () => { root = hydrateRoot(host, page, { onRecoverableError }) })
+      expect(onRecoverableError).not.toHaveBeenCalled()
+      expect(host.querySelector("h1")).toBe(heading)
+      expect(mocks.slots).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-12-13" }))
+      await act(async () => { vi.advanceTimersByTime(30_000) })
+      expect(host.textContent).toContain("Nay13")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("restores the studio choice when the admin enables it remotely", async () => {
     mocks.state = { ...mocks.state, platform: { ...mocks.state.platform, studioBookingOpen: true } }
     await render()

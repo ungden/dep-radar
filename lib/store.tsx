@@ -1,7 +1,7 @@
 "use client"
 
 import { watchStudioBookingSetting } from "./booking-features"
-import { supabaseBrowser } from "./supabase/client"
+import { backendEnabled } from "./supabase/env"
 import { listingLocationOpen, providerLocationOpen } from "./launch"
 
 import * as React from "react"
@@ -11,7 +11,7 @@ import { buildQuote, isUrgent } from "./pricing"
 import type { AppSnapshot } from "./api/snapshot"
 import { distanceFromPointKm, travelDistanceKm, type LatLng } from "./geo"
 import { fromPriceIn, mainCategory, proLevelIn, type Level } from "./levels"
-import type { CategoryId, CustomerAddress, PriceQuote, Pro, ProService, Review } from "./types"
+import type { CategoryId, CustomerAddress, PriceQuote, Pro, ProService, Review, Work } from "./types"
 
 /**
  * The client-side view of server state.
@@ -30,21 +30,24 @@ const RefreshContext = React.createContext<() => void>(() => {})
 export function StoreProvider({ snapshot, children }: { snapshot: AppSnapshot; children: React.ReactNode }) {
   const router = useRouter()
   const refresh = React.useCallback(() => router.refresh(), [router])
-  const [studioSetting, setStudioSetting] = React.useState<{ source: boolean; value: boolean } | null>(null)
-  const studioBookingOpen = studioSetting?.source === snapshot.platform.studioBookingOpen ? studioSetting.value : snapshot.platform.studioBookingOpen
-  React.useEffect(() => watchStudioBookingSetting({
+  const [studioSetting, setStudioSetting] = React.useState<{ source: AppSnapshot["platform"]; value: boolean } | null>(null)
+  const studioBookingOpen = studioSetting?.source === snapshot.platform ? studioSetting.value : snapshot.platform.studioBookingOpen
+  React.useEffect(() => backendEnabled ? watchStudioBookingSetting({
+    readOnStart: false,
     read: async () => {
+      const { supabaseBrowser } = await import("./supabase/client")
       const { data, error } = await supabaseBrowser().from("platform_settings").select("studio_booking_open").eq("id", true).single()
       return !error && data && typeof data.studio_booking_open === "boolean" ? data.studio_booking_open : null
     },
-    onChange: (open) => setStudioSetting({ source: snapshot.platform.studioBookingOpen, value: open }),
+    onChange: (open) => setStudioSetting((prev) =>
+      prev?.source === snapshot.platform && prev.value === open ? prev : { source: snapshot.platform, value: open }),
     isActive: () => document.visibilityState !== "hidden",
     subscribeFocus: (sync) => {
       window.addEventListener("focus", sync)
       document.addEventListener("visibilitychange", sync)
       return () => { window.removeEventListener("focus", sync); document.removeEventListener("visibilitychange", sync) }
     },
-  }), [snapshot.platform.studioBookingOpen])
+  }) : undefined, [snapshot.platform])
   const value = React.useMemo(() => ({ ...snapshot, platform: { ...snapshot.platform, studioBookingOpen } }), [snapshot, studioBookingOpen])
 
   return (
@@ -68,8 +71,40 @@ export function useRefresh() {
 // ---------------------------------------------------------------------------
 // Selectors. Pure, and all of them read the snapshot rather than a constant.
 
-export const getPro = (s: AppState, idOrSlug: string): Pro | undefined =>
-  s.pros.find((p) => p.id === idOrSlug || p.uuid === idOrSlug)
+// Snapshots are immutable. Key indexes by the actual array so they cannot
+// outlive a discarded snapshot or be reused for another account's data.
+const proIndex = new WeakMap<Pro[], Map<string, Pro>>()
+export function getPro(s: AppState, idOrSlug: string): Pro | undefined {
+  let index = proIndex.get(s.pros)
+  if (!index) {
+    index = new Map()
+    for (const pro of s.pros) {
+      index.set(pro.id, pro)
+      index.set(pro.uuid, pro)
+    }
+    proIndex.set(s.pros, index)
+  }
+  return index.get(idOrSlug)
+}
+
+function groupByPro<T extends { proId: string }>() {
+  const cache = new WeakMap<T[], Map<string, T[]>>()
+  return (rows: T[], id: string) => {
+    let index = cache.get(rows)
+    if (!index) {
+      index = new Map()
+      for (const row of rows) {
+        const group = index.get(row.proId)
+        if (group) group.push(row)
+        else index.set(row.proId, [row])
+      }
+      cache.set(rows, index)
+    }
+    return index.get(id) ?? []
+  }
+}
+const listingsByPro = groupByPro<ProService>()
+const workByPro = groupByPro<Work>()
 
 /** Kept for call sites that used to read a module constant. */
 export const proView = getPro
@@ -78,7 +113,7 @@ export function servicesOf(s: AppState, proId: string, includeInactive = false):
   const pro = getPro(s, proId)
   if (!pro) return []
   const mine = s.session?.proId === pro.id
-  const list = mine ? s.myServices : s.proServices.filter((x) => x.proId === pro.id)
+  const list = mine ? s.myServices : listingsByPro(s.proServices, pro.id)
   return list.filter((x) => includeInactive || (x.active && providerLocationOpen(pro, s.platform?.studioBookingOpen) && listingLocationOpen(getTemplate(x.templateId), pro, s.platform?.studioBookingOpen)))
 }
 
@@ -119,7 +154,7 @@ export function mainCategoryOf(s: AppState, proId: string): CategoryId | null {
 
 export const reviewsOf = (s: AppState, proId: string): Review[] => s.reviews.filter((r) => r.proId === proId)
 
-export const worksOf = (s: AppState, proId: string) => s.works.filter((w) => w.proId === proId)
+export const worksOf = (s: AppState, proId: string) => workByPro(s.works, proId).slice()
 
 export function distanceToCustomer(
   s: AppState,

@@ -57,7 +57,9 @@ export function albumsOf<W extends { templateId: string; category: CategoryId }>
   const by = new Map<CategoryId, W[]>()
   for (const w of works) {
     const category = getTemplate(w.templateId)?.category ?? w.category
-    by.set(category, [...(by.get(category) ?? []), w])
+    const album = by.get(category)
+    if (album) album.push(w)
+    else by.set(category, [w])
   }
   return priorityFirst(CATEGORIES.filter((c) => by.has(c.id))).map((c) => ({ category: c.id, works: by.get(c.id)! }))
 }

@@ -8,12 +8,12 @@ import * as SecureStore from "expo-secure-store"
 import * as WebBrowser from "expo-web-browser"
 import { makeRedirectUri } from "expo-auth-session"
 import type { Session } from "@supabase/supabase-js"
-import { distanceFromPointKm, parseIdentifier, phoneEmail, travelDistanceKm, type LatLng } from "@/shared"
+import { chatRefresh, distanceFromPointKm, parseIdentifier, phoneEmail, travelDistanceKm, type LatLng } from "@/shared"
 import { setMyPhone, switchRole as writeRole } from "@/data/actions"
 import { signInWithPassword as passwordSignIn, signUpWithPassword as passwordSignUp, type AuthResult } from "@/data/auth"
-import { readCache, writeCache } from "@/data/cache"
+import { purgeLegacyCache, readCache, writeCache } from "@/data/cache"
 import { myThreadIds } from "@/data/chat"
-import { emptyMe, loadMe, type MeData } from "@/data/me"
+import { emptyMe, loadMe, loadUnread, type MeData } from "@/data/me"
 import { loadOnePro, loadPublic, mergePublic, proOfWork, type AppPro, type PublicData } from "@/data/public"
 import { signOutPush, registerPushToken, watchPushLease } from "@/data/push"
 import { blockUser, fileReport, loadServerBlocks, readLocalBlocks, unblockUser, writeLocalBlocks } from "@/data/safety"
@@ -49,6 +49,7 @@ interface AppState {
   setCity: (city: string | null) => void
   refresh: () => Promise<void>
   refreshMe: () => Promise<void>
+  refreshUnread: () => void
   /** Load a freelancer outside the current city (from a link) into `data`. */
   ensurePro: (slugOrId: string) => Promise<void>
   ensureWork: (slugOrId: string) => Promise<void>
@@ -141,18 +142,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const uid = session?.user.id ?? null
   const email = session?.user.email ?? ""
   const ready = sessionReady && cityReady
+  const currentUid = React.useRef<string | null>(null)
+  const loadSeq = React.useRef(0)
+  const meSeq = React.useRef(0)
+  const loaded = React.useRef<{ key: string; savedAt: number } | null>(null)
 
   React.useEffect(() => {
+    void purgeLegacyCache()
     SecureStore.getItemAsync(CITY_KEY)
       .then((v) => setCityState(v || null))
       .catch(() => {})
       .finally(() => setCityReady(true))
     if (!backendConfigured) return
-    supabase.auth.getSession().then(({ data: s }) => {
-      setSession(s.session)
+    // INITIAL_SESSION already supplies the persisted session. A second
+    // getSession() can race a sign-in and restore the old account.
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      const next = s?.user.id ?? null
+      if (currentUid.current !== next) {
+        currentUid.current = next
+        ++loadSeq.current
+        ++meSeq.current
+        loaded.current = null
+        setMe(emptyMe)
+        setBlocked(new Set())
+        setTermsAccepted(null)
+        setData(null)
+        setDataFor(null)
+        setOfflineSince(null)
+        setDataError(null)
+      }
+      setSession(s)
       setSessionReady(true)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
 
@@ -161,13 +182,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void (next ? SecureStore.setItemAsync(CITY_KEY, next) : SecureStore.deleteItemAsync(CITY_KEY)).catch(() => {})
   }, [])
 
+  const unread = React.useMemo(() => {
+    if (!uid) return null
+    return chatRefresh(() => loadUnread(uid), (counts) => {
+      if (currentUid.current !== uid) return
+      setMe((prev) => {
+        const unreadNotifications = counts.unreadNotifications ?? prev.unreadNotifications
+        const unreadMessages = counts.unreadMessages ?? prev.unreadMessages
+        if (unreadMessages === prev.unreadMessages && unreadNotifications === prev.unreadNotifications) return prev
+        return { ...prev, unreadNotifications, unreadMessages }
+      })
+    })
+  }, [uid])
+  React.useEffect(() => () => unread?.cancel(), [unread])
+  const refreshUnread = React.useCallback(() => {
+    if (uid === currentUid.current) unread?.schedule()
+  }, [uid, unread])
+
   const refreshMe = React.useCallback(async () => {
-    if (!uid) {
-      setMe(emptyMe)
-      return
-    }
+    if (!uid || uid !== currentUid.current) return
+    const seq = ++meSeq.current
     try {
-      setMe(await loadMe(uid, email))
+      const patch = await loadMe(uid, email)
+      if (seq === meSeq.current) setMe((prev) => ({ ...prev, ...patch }))
     } catch {
       // Keep what we had; the next refresh tries again.
     }
@@ -175,26 +212,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Only the latest load may write, so a slow answer for the old city cannot
   // replace the new one.
-  const loadSeq = React.useRef(0)
   const refresh = React.useCallback(async () => {
-    if (!backendConfigured) return
+    if (!backendConfigured || uid !== currentUid.current) return
     const seq = ++loadSeq.current
     const key = cityKey(city)
     setLoading(true)
     void refreshMe()
+    refreshUnread()
     try {
-      const pub = await loadPublic(uid, city)
+      const { data: pub, cache } = await loadPublic(uid, city)
       if (seq !== loadSeq.current) return
+      loaded.current = { key, savedAt: Date.now() }
       setData(pub)
       setDataFor(key)
       setDataError(null)
       setOfflineSince(null)
-      void writeCache(city, pub)
+      void writeCache(city, cache)
     } catch (e) {
       if (seq !== loadSeq.current) return
+      // The public disk copy omits the owner's unpublished portfolio. A
+      // failed pull-to-refresh should leave their current Studio intact.
+      if (loaded.current?.key === key) {
+        setOfflineSince(loaded.current.savedAt)
+        setDataError(null)
+        return
+      }
       const cached = await readCache(city)
       if (seq !== loadSeq.current) return
       if (cached) {
+        loaded.current = { key, savedAt: cached.savedAt }
         setData(cached.data)
         setDataFor(key)
         setOfflineSince(cached.savedAt)
@@ -205,35 +251,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       if (seq === loadSeq.current) setLoading(false)
     }
-  }, [uid, city, refreshMe])
+  }, [uid, city, refreshMe, refreshUnread])
 
   // A saved copy paints the screen at once; the network replaces it.
-  const dataForRef = React.useRef(dataFor)
-  dataForRef.current = dataFor
   React.useEffect(() => {
     if (!ready || !backendConfigured) return
     let live = true
     const key = cityKey(city)
     void readCache(city).then((cached) => {
       // Only while the network has not answered for this city yet.
-      if (!live || !cached || dataForRef.current === key) return
+      if (!live || !cached || uid !== currentUid.current || loaded.current?.key === key) return
+      loaded.current = { key, savedAt: cached.savedAt }
       setData(cached.data)
       setDataFor(key)
+      setOfflineSince(null)
+      setDataError(null)
     })
     void refresh()
     return () => {
       live = false
     }
-  }, [ready, refresh, city])
+  }, [ready, refresh, city, uid])
 
   const ensurePro = React.useCallback(async (slugOrId: string) => {
     try {
       const extra = await loadOnePro(slugOrId)
-      if (extra) setData((d) => (d ? mergePublic(d, extra) : extra))
+      if (extra && uid === currentUid.current) setData((d) => (d ? mergePublic(d, extra) : extra))
     } catch {
       // The screen keeps saying it could not find them.
     }
-  }, [])
+  }, [uid])
   const ensureWork = React.useCallback(
     async (slugOrId: string) => {
       const proId = await proOfWork(slugOrId).catch(() => null)
@@ -248,29 +295,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!uid) return
     let live = true
     let channel: ReturnType<typeof supabase.channel> | null = null
-    void myThreadIds().then((ids) => {
+    void myThreadIds(uid).then((ids) => {
       if (!live) return
       channel = supabase.channel(`me:${uid}:${threadsVersion}`)
       for (let i = 0; i < ids.length; i += 100) {
         const part = ids.slice(i, i + 100)
-        channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=in.(${part.join(",")})` }, () => void refreshMe())
+        channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=in.(${part.join(",")})` }, refreshUnread)
       }
       // A new conversation: listen to it too.
       const bump = () => {
-        void refreshMe()
+        refreshUnread()
         setThreadsVersion((v) => v + 1)
       }
       channel
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "threads", filter: `customer_id=eq.${uid}` }, bump)
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "threads", filter: `pro_id=eq.${uid}` }, bump)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `account_id=eq.${uid}` }, () => void refreshMe())
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `account_id=eq.${uid}` }, refreshUnread)
         .subscribe()
     })
     return () => {
       live = false
       if (channel) void supabase.removeChannel(channel)
     }
-  }, [uid, refreshMe, threadsVersion])
+  }, [uid, refreshUnread, threadsVersion])
 
   // Per person: blocks, terms, and this phone's push token.
   React.useEffect(() => {
@@ -281,9 +328,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     let live = true
     void Promise.all([readLocalBlocks(uid), loadServerBlocks(uid)]).then(([local, server]) => {
-      if (live) setBlocked(new Set([...local, ...server]))
+      if (live && uid === currentUid.current) setBlocked(new Set([...local, ...server]))
     })
-    void hasAcceptedTerms(uid).then((v) => live && setTermsAccepted(v))
+    void hasAcceptedTerms(uid).then((v) => live && uid === currentUid.current && setTermsAccepted(v))
     void registerPushToken(uid)
     const stopPushLease = watchPushLease(uid)
     return () => {
@@ -293,13 +340,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [uid])
 
   const acceptTerms = React.useCallback(async () => {
+    if (!uid || uid !== currentUid.current) return
     setTermsAccepted(true)
-    if (uid) await rememberTerms(uid)
+    await rememberTerms(uid)
   }, [uid])
 
   const block = React.useCallback(
     async (accountId: string) => {
-      if (!uid) return { ok: false, message: "Cần đăng nhập." }
+      if (!uid || uid !== currentUid.current) return { ok: false, message: "Cần đăng nhập." }
       // A new block also reaches the admin queue as a report (App Store 1.2).
       if (!blocked.has(accountId)) {
         void fileReport(uid, {
@@ -312,8 +360,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       next.add(accountId)
       setBlocked(next)
       await writeLocalBlocks(uid, [...next])
+      if (uid !== currentUid.current) return { ok: false, message: "Tài khoản đã thay đổi." }
       const res = await blockUser(accountId)
-      if (res.ok) return { ok: true, message: "Đã chặn. Bạn sẽ không thấy người này nữa, và 360dep đã được báo để xem xét trong 24 giờ." }
+      if (res.ok) return { ok: true, message: "Đã chặn. Bạn sẽ không thấy người này nữa, và 360đẹp đã được báo để xem xét trong 24 giờ." }
       // TODO(db): until block_user exists the block lives on this phone only.
       return {
         ok: true,
@@ -325,12 +374,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const unblock = React.useCallback(
     async (accountId: string) => {
-      if (!uid) return
+      if (!uid || uid !== currentUid.current) return
       const next = new Set(blocked)
       next.delete(accountId)
       setBlocked(next)
       await writeLocalBlocks(uid, [...next])
-      await unblockUser(accountId)
+      if (uid === currentUid.current) await unblockUser(accountId)
     },
     [uid, blocked],
   )
@@ -405,7 +454,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = React.useCallback(async () => {
     await signOutPush()
-    setMe(emptyMe)
   }, [])
 
   const myPro = React.useMemo(() => (uid ? (data?.pros.find((p) => p.uuid === uid) ?? null) : null), [uid, data])
@@ -415,6 +463,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (next: "customer" | "pro") => {
       if (!uid) return
       await writeRole(uid, next)
+      if (currentUid.current !== uid) return
       setMe((m) => (m.account ? { ...m, account: { ...m.account, activeRole: next } } : m))
     },
     [uid],
@@ -476,6 +525,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCity,
     refresh,
     refreshMe,
+    refreshUnread,
     ensurePro,
     ensureWork,
     signInWithGoogle,
@@ -484,7 +534,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     signUpWithPassword,
     signOut,
     switchMode,
-    patchMe: (fn) => setMe((m) => fn(m)),
+    patchMe: (fn) => { if (currentUid.current === uid) setMe(fn) },
     distanceTo,
     located: Boolean(home || here),
     locationDenied: !home && !here && locationDenied,

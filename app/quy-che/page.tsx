@@ -98,13 +98,11 @@ export default function OperatingRulesPage() {
           <p className="mt-3 font-semibold text-ink">Sau buổi làm</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>
-              Đối tác bấm hoàn thành từ giờ hẹn trở đi; khách cũng tự xác nhận được. Nếu không ai bấm, lịch tự hoàn thành sau {AUTO_COMPLETE_HOURS}{" "}
-              giờ.
+              Từ giờ hẹn, đối tác hoặc khách đều có thể xác nhận hoàn thành. Chỉ lịch đã bắt đầu và không còn báo cáo đang xử lý mới có thể tự hoàn thành, sớm nhất {AUTO_COMPLETE_HOURS} giờ sau khi hết thời lượng buổi làm.
             </li>
             <li>Khi lịch kết thúc, cuộc trò chuyện đóng lại. Cần làm tiếp thì đặt lịch mới.</li>
             <li>
-              Hai bên đánh giá nhau trong {REVIEW_WINDOW_DAYS} ngày. Đánh giá kín: chỉ hiện khi cả hai cùng đánh giá hoặc hết hạn, để không ai
-              đánh giá trả đũa. Điểm trung bình hiện từ {MIN_REVIEWS_FOR_AVERAGE} đánh giá.
+              Hai bên có {REVIEW_WINDOW_DAYS} ngày để đánh giá. Đánh giá của khách hiện công khai ngay khi gửi. Nhận xét của đối tác về khách được giới hạn người xem. Điểm trung bình hiện từ {MIN_REVIEWS_FOR_AVERAGE} đánh giá.
             </li>
           </ul>
         </Section>
@@ -115,7 +113,7 @@ export default function OperatingRulesPage() {
               Khách trả giá dịch vụ đối tác niêm yết, cộng phí di chuyển ({TRAVEL_FEE_SUMMARY}) và phí đặt gấp {formatPrice(POLICY.urgentFee)}{" "}
               nếu lịch bắt đầu trong {POLICY.urgentWithinHours} giờ. Khách <b className="text-ink">không trả phí nền tảng</b> và không phải đặt cọc.
             </li>
-            <li>Khách thanh toán trực tiếp cho đối tác (tiền mặt hoặc chuyển khoản) sau buổi làm. Thanh toán online qua 360đẹp chưa áp dụng.</li>
+            <li>Mặc định khách trả trực tiếp cho đối tác sau buổi làm. Khi có lựa chọn QR của 360đẹp trong lịch đã xác nhận, khách có thể tạo mã tại đó. Không chuyển tiền hai lần cho một lịch.</li>
             <li>
               Đối tác trả 360đẹp phí dịch vụ {pct(POLICY.commissionRate)} trên giá dịch vụ của mỗi lịch hoàn thành (không tính trên phí di
               chuyển và phí đặt gấp). Phí được trừ vào ví đối tác khi lịch hoàn thành; khi ví âm, đối tác chưa nhận lịch mới cho tới khi thanh
@@ -285,7 +283,7 @@ export default function OperatingRulesPage() {
             </li>
             <li>
               Tranh chấp giữa khách và đối tác được ưu tiên thương lượng; 360đẹp hỗ trợ và có thể điều chỉnh phí trong ví đối tác, ẩn đánh giá hay tác phẩm vi phạm, hạn
-              chế hoặc khoá tài khoản. 360đẹp không giữ tiền dịch vụ của khách nên không tự hoàn tiền thay đối tác.
+              chế hoặc khoá tài khoản. 360đẹp không thể tự hoàn khoản khách trả trực tiếp cho đối tác. Với khoản đã trả qua QR của 360đẹp, hãy kiểm tra trạng thái trong lịch hẹn và gửi yêu cầu hoàn khi đủ điều kiện.
               Không thoả thuận được thì các bên có quyền đưa ra cơ quan nhà nước có thẩm quyền theo pháp luật.
             </li>
           </ol>

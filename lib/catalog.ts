@@ -937,7 +937,8 @@ export const ADDONS: ServiceTemplate[] = [
 export const partnerTemplatesByCategory = (category: CategoryId, studioBookingOpen = false) =>
   [...CATALOG, ...ADDONS].filter((t) => t.category === category && serviceLocationOpen(t, studioBookingOpen))
 
-export const getTemplate = (id: string) => CATALOG.find((t) => t.id === id) ?? ADDONS.find((t) => t.id === id)
+const templatesById = new Map([...CATALOG, ...ADDONS].map((t) => [t.id, t]))
+export const getTemplate = (id: string) => templatesById.get(id)
 export const getVariant = (templateId: string, variantId: string) =>
   getTemplate(templateId)?.variants.find((x) => x.id === variantId)
 export const templatesByCategory = (category: CategoryId, studioBookingOpen = false) => CATALOG.filter((t) => t.category === category && serviceLocationOpen(t, studioBookingOpen))

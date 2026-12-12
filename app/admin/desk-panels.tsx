@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Link from "next/link"
 import { Download, KeyRound, Lock, Search, Unlock } from "lucide-react"
@@ -223,7 +225,7 @@ const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`
 
 /** A period's money: bookings, 360đẹp's revenue, transfers in, who owes; and the files for the accountant. */
 export function FinancePanel({ pros }: { pros: AdminPro[] }) {
-  const today = todayISO()
+  const today = todayISO(useNow())
   const [from, setFrom] = React.useState(monthStart(today))
   const [to, setTo] = React.useState(today)
   const [data, setData] = React.useState<{ summary: FinanceSummary; byPro: FinanceByPro[] } | null>(null)
@@ -510,6 +512,7 @@ function AdjustWallet({ pros, onDone }: { pros: AdminPro[]; onDone: () => void }
 
 /** Company details, the transfer account, support contacts and the referral programme; fees read-only; the admin log. */
 export function SettingsPanel({ settings, fees, log }: { settings: PlatformSettings; fees: FeePolicyView; log: AdminAction[] }) {
+  const now = useNow()
   const refresh = useRefresh()
   const [s, setS] = React.useState(settings)
   const [busy, setBusy] = React.useState(false)
@@ -624,7 +627,7 @@ export function SettingsPanel({ settings, fees, log }: { settings: PlatformSetti
               <li key={a.id} className="py-2">
                 <span className="font-semibold">{describe(a)}</span>
                 <span className="block text-label text-muted">
-                  {a.actor} · {timeAgo(a.createdAt)}
+                  {a.actor} · {timeAgo(a.createdAt, now)}
                 </span>
               </li>
             ))}
@@ -703,6 +706,7 @@ const entryTitle = new Map(HELP_ENTRIES.map((e) => [e.id, e.q]))
  * list: each one is a question lib/help/knowledge.ts should answer.
  */
 export function HelpQuestionsPanel() {
+  const now = useNow()
   const [filter, setFilter] = React.useState<HelpQuestionFilter>("uncovered")
   const [rows, setRows] = React.useState<AdminHelpQuestion[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -757,7 +761,7 @@ export function HelpQuestionsPanel() {
                   {!q.covered && <span className="rounded-md bg-warning-soft px-1.5 py-0.5 font-medium text-warning">Chưa có trong FAQ</span>}
                   {q.helpful === false && <span className="rounded-md bg-danger-soft px-1.5 py-0.5 font-medium text-danger">Không hữu ích</span>}
                   {q.helpful === true && <span className="rounded-md bg-success-soft px-1.5 py-0.5 font-medium text-success">Hữu ích</span>}
-                  <span>{timeAgo(q.createdAt)}</span>
+                  <span>{timeAgo(q.createdAt, now)}</span>
                   <span>· {q.model}</span>
                 </div>
                 <p className="font-semibold">{q.question}</p>

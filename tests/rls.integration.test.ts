@@ -9,6 +9,9 @@
 import { createHmac } from "node:crypto"
 import { createClient } from "@supabase/supabase-js"
 import { beforeAll, describe, expect, it } from "vitest"
+import { inboxQuery } from "@/lib/chat-inbox"
+import { messagePage, readMessageHistory, type ChatCursor } from "@/lib/chat-history"
+import { readPages } from "@/lib/read-pages"
 import { addDays, todayISO } from "@/lib/utils"
 
 const URL = process.env.SUPABASE_TEST_URL
@@ -124,6 +127,95 @@ describe.skipIf(!configured)("row level security over the API", () => {
       .from("bookings")
       .select("id, customer_id, pro_id")
     expect(data!.every((b) => b.customer_id === customerId || b.pro_id === customerId)).toBe(true)
+  })
+
+  it("returns only the latest message and counts all unread incoming messages per thread", async () => {
+    const admin = createClient(URL!, SERVICE!, { auth: { persistSession: false } })
+    const thread = crypto.randomUUID()
+    const empty = crypto.randomUUID()
+    const ids = [thread, empty]
+    const created = await admin.from("threads").insert(ids.map((id) => ({ id, customer_id: customerId, pro_id: proId })))
+    expect(created.error, created.error?.message).toBeNull()
+    try {
+      const messages = await admin.from("messages").insert(
+        [proId, proId, proId, customerId].map((sender_id, i) => ({
+          thread_id: thread, sender_id, body: `preview ${i}`,
+          created_at: new Date(Date.now() - (4 - i) * 1000).toISOString(),
+          read_at: i === 0 ? new Date().toISOString() : null,
+        })),
+      )
+      expect(messages.error, messages.error?.message).toBeNull()
+      const read = async (user: string, withStatus = true) => {
+        const as = client(tokenFor(user))
+        const result = await readPages(
+          () => inboxQuery(as.from("threads"), user, withStatus).in("id", ids),
+          ["-last_message_at", "id"],
+        )
+        expect(result.error, result.error?.message).toBeNull()
+        return result.data
+      }
+      const latest = [{ body: "preview 3", image_paths: [] }]
+      expect(await read(customerId)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: thread, latest, unread: [{ count: 2 }] }),
+        expect.objectContaining({ id: empty, latest: [], unread: [{ count: 0 }] }),
+      ]))
+      expect(await read(proId, false)).toContainEqual(expect.objectContaining({ id: thread, latest, unread: [{ count: 1 }] }))
+      expect(await read(otherCustomerId)).toEqual([])
+      const history = (user: string) => {
+        const as = client(tokenFor(user))
+        return readMessageHistory((columns) => as.from("messages").select(columns).eq("thread_id", thread))
+      }
+      expect((await history(customerId)).map((m) => m.body)).toEqual(["preview 0", "preview 1", "preview 2", "preview 3"])
+      expect(await history(otherCustomerId)).toEqual([])
+    } finally {
+      await admin.from("notifications").delete().eq("link", `/tin-nhan/${thread}`)
+      await admin.from("threads").delete().in("id", ids)
+    }
+  })
+
+  it("preserves access and order across a timestamp tie when loading older messages", async () => {
+    const admin = createClient(URL!, SERVICE!, { auth: { persistSession: false } })
+    const thread = crypto.randomUUID()
+    const created = await admin.from("threads").insert({ id: thread, customer_id: customerId, pro_id: proId })
+    expect(created.error, created.error?.message).toBeNull()
+    try {
+      const ids = Array.from({ length: 62 }, () => crypto.randomUUID()).sort()
+      const at = new Date().toISOString()
+      const insert = await admin.from("messages").insert(ids.map((id) => ({
+        id, thread_id: thread, sender_id: proId, body: "history", created_at: at,
+      })))
+      expect(insert.error, insert.error?.message).toBeNull()
+      const read = (user: string, before?: ChatCursor) => {
+        const as = client(tokenFor(user))
+        return messagePage((columns) => as.from("messages").select(columns).eq("thread_id", thread), before)
+      }
+      const page = await read(customerId)
+      expect(page.hasOlder).toBe(true)
+      expect(page.messages.map((m) => m.id)).toEqual(ids.slice(2))
+      const first = page.messages[0]
+      const before = { id: first.id, createdAt: first.created_at }
+      const older = await read(customerId, before)
+      expect(older.hasOlder).toBe(false)
+      expect(older.messages.map((m) => m.id)).toEqual(ids.slice(0, 2))
+      expect(await read(proId, before)).toEqual(older)
+      expect(await read(otherCustomerId, before)).toEqual({ messages: [], hasOlder: false })
+
+      const acknowledge = async (user: string, message: string) => {
+        const result = await client(tokenFor(user)).rpc("mark_thread_read_through", { p_thread: thread, p_message: message })
+        expect(result.error, result.error?.message).toBeNull()
+        const unseen = await admin.from("messages").select("id").eq("thread_id", thread).is("read_at", null).order("id")
+        const notices = await admin.from("notifications").select("id").eq("link", `/tin-nhan/${thread}`).is("read_at", null)
+        expect(notices.data?.length).toBe(unseen.data?.length ? 1 : 0)
+        return unseen.data?.map((m) => m.id)
+      }
+      expect(await acknowledge(otherCustomerId, ids[61])).toEqual(ids)
+      expect(await acknowledge(customerId, crypto.randomUUID())).toEqual(ids)
+      expect(await acknowledge(customerId, ids[60])).toEqual([ids[61]])
+      expect(await acknowledge(customerId, ids[61])).toEqual([])
+    } finally {
+      await admin.from("notifications").delete().eq("link", `/tin-nhan/${thread}`)
+      await admin.from("threads").delete().eq("id", thread)
+    }
   })
 
   it("refuses a booking status written directly instead of through the RPC", async () => {

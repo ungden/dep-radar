@@ -15,19 +15,27 @@ export function useBrowse() {
     const works = (data?.works ?? []).filter((w) => proIds.has(w.proId))
     const proById = new Map((data?.pros ?? []).map((p) => [p.id, p]))
     const services = data?.services ?? []
+    const servicesByPro = new Map<string, typeof services>()
+    for (const service of services) {
+      const list = servicesByPro.get(service.proId)
+      if (list) list.push(service)
+      else servicesByPro.set(service.proId, [service])
+    }
 
     const photosOf = new Map<string, string[]>()
-    for (const w of data?.works ?? []) {
+    const photoCounts = new Map<string, number>()
+    for (const w of works) {
+      if (!w.images[0]) continue
+      photoCounts.set(w.proId, (photoCounts.get(w.proId) ?? 0) + 1)
       const list = photosOf.get(w.proId) ?? []
-      if (list.length < 3 && w.images[0]) list.push(w.images[0])
+      if (list.length < 3) list.push(w.images[0])
       photosOf.set(w.proId, list)
     }
 
-    const slugOfWork = new Map((data?.works ?? []).map((w) => [w.dbId, w]))
-    const savedCategories = me.savedWorkIds.map((id) => slugOfWork.get(id)?.category).filter((c): c is CategoryId => Boolean(c))
-    const followedSlugs = new Set(
-      me.followedProIds.map((uuid) => data?.pros.find((p) => p.uuid === uuid)?.id).filter((s): s is string => Boolean(s)),
-    )
+    const workById = new Map((data?.works ?? []).filter((w) => !blocked.has(w.proUuid)).map((w) => [w.dbId, w]))
+    const savedWorks = me.savedWorkIds.map((id) => workById.get(id)).filter((w): w is AppWork => Boolean(w))
+    const following = new Set(me.followedProIds)
+    const followedSlugs = new Set((data?.pros ?? []).filter((p) => following.has(p.uuid)).map((p) => p.id))
 
     const inVertical = (p: AppPro, v: VerticalFilter) => v === "all" || p.categories.some((c) => verticalOf(c) === v)
     const worksIn = (v: VerticalFilter) => (v === "all" ? works : works.filter((w) => verticalOf(w.category) === v))
@@ -57,19 +65,21 @@ export function useBrowse() {
       works,
       proById,
       services,
+      servicesByPro,
       photosOf,
-      savedCategories,
+      photoCounts,
+      savedWorks,
+      savedCategories: savedWorks.map((w) => w.category),
       followedSlugs,
       inVertical,
       worksIn,
       peopleFor,
-      priceOf: (proId: string, templateId?: string) => fromPrice(services, proId, templateId, studioBookingOpen || isSpa(proById.get(proId))),
+      priceOf: (proId: string, templateId?: string) => fromPrice(servicesByPro.get(proId) ?? [], proId, templateId, studioBookingOpen || isSpa(proById.get(proId))),
       /** A real photo for a category, for bubbles and occasion cards. */
       photoFor: (category: CategoryId): string | undefined =>
-        (works.find((w) => w.category === category && w.images[0]) ?? data?.works.find((w) => w.category === category && w.images[0]))
-          ?.images[0],
+        works.find((w) => w.category === category && w.images[0])?.images[0],
     }
-  }, [data, city, me, distanceTo, blocked, studioBookingOpen])
+  }, [data, city, me.savedWorkIds, me.followedProIds, distanceTo, blocked, studioBookingOpen])
 }
 
 export type Browse = ReturnType<typeof useBrowse>

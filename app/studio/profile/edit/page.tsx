@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 
 import * as React from "react"
 import Image from "next/image"
@@ -14,7 +16,7 @@ import { saveProProfile, saveWorkingHours, submitPartnerProfile, fetchPartnerSet
 import { addDayOff, listDaysOff, removeDayOff, type DayOff } from "@/lib/api/me"
 import { verticalOf } from "@/lib/catalog"
 import { actions, useAct } from "@/lib/client-actions"
-import { proView, servicesOf, useApp, useRefresh, worksOf } from "@/lib/store"
+import { proView, servicesOf, useApp, useRefresh } from "@/lib/store"
 import { uploadImage } from "@/lib/uploads"
 import { SPA, SPA_AMENITIES, MAX_SPA_BEDS } from "@/lib/spa"
 import { cn, todayISO } from "@/lib/utils"
@@ -75,7 +77,7 @@ function ProfileEditor() {
   // Readiness uses persisted services, work and confirmed hours.
   const hasService = servicesOf(state, proId).length > 0
   // A post the review hid does not count, as in the database.
-  const hasWork = worksOf(state, proId).some((w) => !w.hiddenReason)
+  const hasWork = state.myWorks.some((w) => !w.hiddenReason)
   const hours = useWorkingWeek()
 
   const save = async () => {
@@ -619,10 +621,11 @@ function WorkingHoursEditor({ hours, onError }: { hours: WorkingWeek; onError: (
  * a person is expecting, not calendar entries.
  */
 function DaysOffEditor({ onError }: { onError: (message: string | null) => void }) {
+  const now = useNow()
   const refresh = useRefresh()
   const [rows, setRows] = React.useState<DayOff[] | null>(null)
-  const [from, setFrom] = React.useState(todayISO())
-  const [to, setTo] = React.useState(todayISO())
+  const [from, setFrom] = React.useState(todayISO(now))
+  const [to, setTo] = React.useState(todayISO(now))
   const [reason, setReason] = React.useState("")
   const [busy, setBusy] = React.useState(false)
 
@@ -670,7 +673,7 @@ function DaysOffEditor({ onError }: { onError: (message: string | null) => void 
             type="date"
             className={cn(inputClass, "text-body")}
             value={from}
-            min={todayISO()}
+            min={todayISO(now)}
             onChange={(e) => {
               setFrom(e.target.value)
               if (to < e.target.value) setTo(e.target.value)

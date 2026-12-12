@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Link from "next/link"
 import { Check, MessageCircle, X } from "lucide-react"
@@ -65,6 +67,7 @@ const TIME_OPTIONS = Array.from({ length: 28 }, (_, i) => {
 })
 
 function CastingForm({ onDone }: { onDone: () => void }) {
+  const now = useNow()
   const state = useApp()
   const act = useAct()
   const pro = getPro(state, state.session!.proId!)!
@@ -73,7 +76,7 @@ function CastingForm({ onDone }: { onDone: () => void }) {
   const [category, setCategory] = React.useState<CategoryId>(ownCategories[0]?.id ?? "nail")
   const [title, setTitle] = React.useState("")
   const [description, setDescription] = React.useState("")
-  const [date, setDate] = React.useState(addDays(todayISO(), 3))
+  const [date, setDate] = React.useState(addDays(todayISO(now), 3))
   const [time, setTime] = React.useState("10:00")
   // A quận saved before the 2025 reform is not offered; they pick today's ward.
   const [district, setDistrict] = React.useState(districtsOf(pro.city).includes(pro.district) ? pro.district : "")
@@ -133,7 +136,7 @@ function CastingForm({ onDone }: { onDone: () => void }) {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Ngày">
-          <input type="date" value={date} min={addDays(todayISO(), 1)} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+          <input type="date" value={date} min={addDays(todayISO(now), 1)} onChange={(e) => setDate(e.target.value)} className={inputClass} />
         </Field>
         <Field label="Giờ">
           <select value={time} onChange={(e) => setTime(e.target.value)} className={inputClass}>
@@ -227,6 +230,7 @@ function CastingForm({ onDone }: { onDone: () => void }) {
 }
 
 function CastingManager({ casting }: { casting: Casting }) {
+  const now = useNow()
   const act = useAct()
   const [error, setError] = React.useState<string | null>(null)
   const pending = casting.applications.filter((a) => a.status === "pending")
@@ -265,7 +269,7 @@ function CastingManager({ casting }: { casting: Casting }) {
               <Avatar name={a.applicantName} size={40} />
               <div className="min-w-0 flex-1">
                 <p className="text-body font-semibold">
-                  {a.applicantName} <span className="text-meta font-normal text-muted">· {timeAgo(a.createdAt)}</span>
+                  {a.applicantName} <span className="text-meta font-normal text-muted">· {timeAgo(a.createdAt, now)}</span>
                 </p>
                 {a.message && <p className="mt-0.5 text-body text-ink-soft">{a.message}</p>}
                 {a.status === "accepted" && (

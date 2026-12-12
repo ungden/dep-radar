@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr"
+import { createServerClient, type SetAllCookies } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 import { SUPABASE_ANON_KEY, SUPABASE_URL, backendEnabled } from "@/lib/supabase/env"
 
@@ -23,72 +23,77 @@ export async function middleware(request: NextRequest) {
   if (!backendEnabled) return NextResponse.next()
 
   const path = request.nextUrl.pathname
-  // The root layout reads it to load less for the desk (app/layout.tsx).
-  const forward = () => {
-    const headers = new Headers(request.headers)
-    headers.set("x-pathname", path)
-    return NextResponse.next({ request: { headers } })
+  const isPrivate = PRIVATE.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p || path.startsWith(`${p}/`)))
+  const needsPhone = NEEDS_PHONE.some((p) => path === p || path.startsWith(`${p}/`))
+  const isAdmin = path === ADMIN || path.startsWith(`${ADMIN}/`)
+
+  // Apply refreshes (including removals and cache headers) to redirects too.
+  // Supabase may deliver them in more than one setAll call.
+  const changes: Parameters<SetAllCookies>[0] = []
+  const cacheHeaders = new Headers()
+  const finish = (redirect?: string, next?: string) => {
+    let response: NextResponse
+    if (redirect) {
+      const url = request.nextUrl.clone()
+      url.pathname = redirect
+      url.search = next ? `?next=${encodeURIComponent(next)}` : ""
+      response = NextResponse.redirect(url)
+      response.headers.set("Cache-Control", "private, no-store")
+    } else {
+      // The root layout reads it to load less for the desk (app/layout.tsx).
+      const headers = new Headers(request.headers)
+      headers.set("x-pathname", path)
+      response = NextResponse.next({ request: { headers } })
+    }
+    for (const { name, value, options } of changes) response.cookies.set(name, value, options)
+    cacheHeaders.forEach((value, key) => response.headers.set(key, value))
+    return response
   }
-  let response = forward()
+
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll: (list) => {
+      setAll: (list, headers) => {
         for (const { name, value } of list) request.cookies.set(name, value)
-        response = forward()
-        for (const { name, value, options } of list) response.cookies.set(name, value, options)
+        changes.push(...list)
+        for (const [key, value] of Object.entries(headers)) cacheHeaders.set(key, value)
       },
     },
   })
 
-  // Also refreshes an expiring session, which is why it runs on every request.
+  // Public pages only need a refresh here. Never trust the returned session:
+  // the layout loads the verified user via authUser() when it reads their data.
+  if (!isPrivate && !needsPhone && !isAdmin) {
+    await supabase.auth.getSession()
+    return finish()
+  }
   const { data } = await supabase.auth.getUser()
-
-  if (!data.user && PRIVATE.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p || path.startsWith(`${p}/`)))) {
-    const login = request.nextUrl.clone()
-    login.pathname = "/login"
-    login.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`
-    return NextResponse.redirect(login)
+  if (!data.user) {
+    if (isPrivate) return finish("/login", path + request.nextUrl.search)
+    if (isAdmin) return finish("/login", path)
+    return finish() // /book is open to visitors.
   }
 
-  // Signing up needs no phone number; these steps do, because they end in a call.
-  // The database refuses them without one too (require_phone()).
-  if (data.user && NEEDS_PHONE.some((p) => path === p || path.startsWith(`${p}/`))) {
+  // The database refuses these steps without a number too (require_phone()).
+  if (needsPhone) {
     const { data: account } = await supabase.from("accounts").select("phone").eq("id", data.user.id).maybeSingle()
-    if (account && !account.phone) {
-      const ask = request.nextUrl.clone()
-      ask.pathname = "/me/so-dien-thoai"
-      ask.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`
-      return NextResponse.redirect(ask)
-    }
+    if (account && !account.phone) return finish("/me/so-dien-thoai", path + request.nextUrl.search)
   }
 
-  if (path === ADMIN || path.startsWith(`${ADMIN}/`)) {
-    if (!data.user) {
-      const login = request.nextUrl.clone()
-      login.pathname = "/login"
-      login.search = `?next=${encodeURIComponent(path)}`
-      return NextResponse.redirect(login)
-    }
-    // This desk enforces support/admin roles in its database RPC.
-    if (path === "/admin/cskh") return response
+  // The support desk enforces support/admin roles in its database RPC.
+  if (isAdmin && path !== "/admin/cskh") {
     const { data: account } = await supabase
       .from("accounts")
       .select("is_admin")
       .eq("id", data.user.id)
       .maybeSingle()
-    if (!account?.is_admin) {
-      const home = request.nextUrl.clone()
-      home.pathname = "/"
-      home.search = ""
-      return NextResponse.redirect(home)
-    }
+    if (!account?.is_admin) return finish("/")
   }
 
-  return response
+  return finish()
 }
 
 export const config = {
-  // Everything but static assets and images.
-  matcher: ["/((?!_next/static|_next/image|images/|favicon|icon|apple-icon|manifest|robots.txt|sitemap.xml).*)"],
+  // API handlers authenticate independently and can refresh their own cookies.
+  matcher: ["/((?!api/|_next/static|_next/image|images/|brand/|favicon|icon|apple-icon|manifest|robots.txt|sitemap.xml).*)"],
 }

@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/api/auth/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
+      { source: "/api/help/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
       // Identity verification must never be cached or indexed.
       { source: "/api/identity", headers: [{ key: "Cache-Control", value: "no-store" }, { key: "X-Robots-Tag", value: "noindex" }] },
     ]

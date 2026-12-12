@@ -14,6 +14,8 @@ begin
   -- Do not touch real money or ask Expo to send. Every write rolls back.
   update public.platform_settings set topup_account_no = '1234567890' where id;
   set local role service_role;
+  assert public.banned_content('đặt cọc trước'), 'review job cannot detect a prohibited request';
+  assert not public.banned_content('làm móng màu nude'), 'review job rejected a nail colour';
   result := public.record_sepay_topup(bank_ref, 'Unmatched test', 1000, array[]::text[], '9876543210', '', null);
   assert result = 'other_account', 'wrong receiving account accepted';
   result := public.record_sepay_topup(bank_ref, 'Unmatched test', 1000, array[]::text[], '1234567890', '', null);

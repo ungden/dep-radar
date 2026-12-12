@@ -17,10 +17,10 @@ export function useKeyboardVisible() {
 }
 
 /**
- * The current time, ticking every second only while `active` (a countdown is
+ * The current time, ticking every second by default only while `active` (a countdown is
  * on screen), the screen is focused and the app is in the foreground.
  */
-export function useNow(active: boolean) {
+export function useNow(active: boolean, interval = 1000) {
   const focused = useIsFocused()
   const [now, setNow] = React.useState(() => Date.now())
   const [foreground, setForeground] = React.useState(AppState.currentState === "active")
@@ -32,8 +32,8 @@ export function useNow(active: boolean) {
   React.useEffect(() => {
     if (!ticking) return
     setNow(Date.now())
-    const t = setInterval(() => setNow(Date.now()), 1000)
+    const t = setInterval(() => setNow(Date.now()), interval)
     return () => clearInterval(t)
-  }, [ticking])
+  }, [ticking, interval])
   return now
 }

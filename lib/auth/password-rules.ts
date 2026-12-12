@@ -10,8 +10,7 @@ import { type Identifier, isPhoneEmail, parseIdentifier, passwordProblem } from 
 /** A sign-in or sign-up body is three short strings. Anything bigger is not a form. */
 export const MAX_BODY_BYTES = 2048
 
-/** bcrypt, which Supabase Auth uses, reads at most 72 bytes of a password. */
-export const MAX_PASSWORD_LENGTH = 72
+export { MAX_PASSWORD_BYTES as MAX_PASSWORD_LENGTH } from "./identifier"
 
 export const MESSAGES = {
   wrong: "Sai số điện thoại/email hoặc mật khẩu.",
@@ -32,11 +31,8 @@ export type CheckedSignUp =
   | { ok: true; id: Valid; password: string; fullName: string }
   | { ok: false; field: SignUpField; error: string }
 
-/** A new password: long enough, not only digits, and within what bcrypt reads. */
-export function newPasswordProblem(password: string): string | null {
-  if (password.length > MAX_PASSWORD_LENGTH) return `Mật khẩu dài tối đa ${MAX_PASSWORD_LENGTH} ký tự.`
-  return passwordProblem(password)
-}
+/** Share the new password policy with the app. Sign-in still accepts existing passwords. */
+export const newPasswordProblem = passwordProblem
 
 export function checkSignUp(input: { identifier: string; password: string; fullName: string }): CheckedSignUp {
   const fullName = input.fullName.trim().replace(/\s+/g, " ")

@@ -95,7 +95,13 @@ function locationKeyIndexes(view: DataView, keys: Box): Set<number> {
 }
 
 export function stripVideoLocation(input: ArrayBuffer): { buffer: ArrayBuffer; removed: number } {
-  const bytes = new Uint8Array(input.slice(0))
+  return stripVideoLocationInPlace(input.slice(0))
+}
+
+/** For a fresh upload buffer owned exclusively by this call. Avoids a second
+ * copy of up to 200 MiB while preserving the original file on the device. */
+export function stripVideoLocationInPlace(input: ArrayBuffer): { buffer: ArrayBuffer; removed: number } {
+  const bytes = new Uint8Array(input)
   const view = new DataView(bytes.buffer)
   let removed = 0
 

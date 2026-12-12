@@ -18,7 +18,7 @@ export async function uploadReference(uid: string, photo: { uri: string; width: 
   const body = await (await fetch(jpeg)).arrayBuffer()
   if (body.byteLength > MAX_BYTES) throw new Error("Ảnh quá lớn (tối đa 5 MB).")
   const path = `${uid}/${Crypto.randomUUID()}.jpg`
-  const { error } = await supabase.storage.from("references").upload(path, body, { contentType: "image/jpeg", upsert: false })
+  const { error } = await supabase.storage.from("references").upload(path, body, { contentType: "image/jpeg", cacheControl: "0", upsert: false })
   if (error) throw new Error("Tải ảnh mẫu lên không thành công, thử lại nhé.")
   return path
 }

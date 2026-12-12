@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
@@ -38,7 +40,7 @@ function Schedule() {
   const asked = params.get("tab")
   // "done" was the old name the studio used for the files tab; keep those links working.
   const [tab, setTab] = React.useState<Tab>(asked === "done" ? "deliver" : isTab(asked) ? asked : "calendar")
-  const today = todayISO()
+  const today = todayISO(useNow())
   const [day, setDay] = React.useState(today)
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i))
 
@@ -125,6 +127,7 @@ function Schedule() {
 }
 
 function List({ bookings }: { bookings: Booking[] }) {
+  const today = todayISO(useNow())
   const act = useAct()
   return (
     <ul className="space-y-3">
@@ -133,7 +136,7 @@ function List({ bookings }: { bookings: Booking[] }) {
           <JobBookingRow
             booking={b}
             actions={
-              b.status === "confirmed" && b.date <= todayISO() ? (
+              b.status === "confirmed" && b.date <= today ? (
                 <>
                   <span />
                   <Button size="sm" variant="soft" onClick={() => void act(() => actions.setBookingStatus(b.id, "completed"), "Đã đánh dấu hoàn thành")}>

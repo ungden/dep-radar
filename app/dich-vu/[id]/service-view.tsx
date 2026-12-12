@@ -19,7 +19,7 @@ import { needsConductNote } from "@/lib/conduct"
 import { CATEGORY_TINTS } from "@/lib/design/category-icons"
 import { categoryPhoto } from "@/lib/design/photos"
 import { categoryLabel, getTemplate, serviceDuration, serviceQuantity } from "@/lib/catalog"
-import { distanceToCustomer, servicesOf, useApp } from "@/lib/store"
+import { distanceToCustomer, servicesOf, useApp, worksOf } from "@/lib/store"
 import { excludes, placeLabel } from "@/lib/trade"
 import { rankScore } from "@/lib/trust"
 import type { Pro } from "@/lib/types"
@@ -39,13 +39,21 @@ export function ServiceView({ templateId }: { templateId: string }) {
   const city = cityParam === "all" ? null : cityParam ?? state.city
   const maxPrice = Math.max(0, Number(params.get("price")) || 0)
   const comesToYou = params.get("home") === "1"
-  const optionsOf = (p: Pro) => listedOptions(template, servicesOf(state, p.id).find((s) => s.templateId === templateId)?.prices ?? {}, state.platform?.studioBookingOpen).filter((o) => !maxPrice || o.minimumTotal <= maxPrice)
   const proOk = (p: Pro) => (!comesToYou || (p.homeService && !template.studioOnly)) && (params.get("open") !== "1" || p.acceptingJobs) && (!IDENTITY_VERIFICATION_OPEN || params.get("verified") !== "1" || isVerified(p))
   if (!serviceLocationOpen(template, state.platform?.studioBookingOpen)) return <div className="mx-auto max-w-2xl py-12"><h1 className="text-heading font-bold">Dịch vụ này chưa mở</h1><p className="mt-3 text-body">Hiện chỉ nhận freelancer đến nhà hoặc địa điểm bạn chọn.</p><Link href="/search" className="mt-4 inline-block underline">Tìm dịch vụ làm tận nơi</Link></div>
   if (state.catalogError) return <div className="py-8"><DataUnavailable /></div>
 
-  const offering = (p: Pro) => servicesOf(state, p.id).find((s) => s.templateId === templateId)
-  const all = state.pros.filter((p) => !isSpa(p) && p.published && offering(p) && proOk(p) && optionsOf(p).length > 0)
+  const options = new Map<string, ReturnType<typeof listedOptions>>()
+  const all = state.pros.filter((p) => {
+    if (isSpa(p) || !p.published || !proOk(p)) return false
+    const listing = servicesOf(state, p.id).find((s) => s.templateId === templateId)
+    if (!listing) return false
+    const available = listedOptions(template, listing.prices, state.platform?.studioBookingOpen)
+      .filter((o) => !maxPrice || o.minimumTotal <= maxPrice)
+    if (!available.length) return false
+    options.set(p.id, available)
+    return true
+  })
   const near = all.filter((p) => !city || p.city === city)
   const elsewhere = all.filter((p) => city && p.city !== city)
 
@@ -58,10 +66,11 @@ export function ServiceView({ templateId }: { templateId: string }) {
   })
 
   const availablePackages = template.variants.flatMap((variant) => {
-    const prices = near.filter((p) => p.acceptingJobs).flatMap((p) => optionsOf(p).filter((o) => o.variant.id === variant.id).map((o) => o.unitPrice))
+    const prices = near.filter((p) => p.acceptingJobs).flatMap((p) => options.get(p.id)!.filter((o) => o.variant.id === variant.id).map((o) => o.unitPrice))
     return prices.length ? [{ variant, price: Math.min(...prices) }] : []
   })
-  const works = state.works.filter((w) => w.templateId === templateId && (!city || near.some((p) => p.id === w.proId))).slice(0, 8)
+  const localIds = new Set(near.map((p) => p.id))
+  const works = state.works.filter((w) => w.templateId === templateId && localIds.has(w.proId)).slice(0, 8)
   // A real photo of this service when someone posted one; otherwise its category's illustration, labelled.
   const realPhoto = works[0]?.images[0]
   const tint = CATEGORY_TINTS[template.category]
@@ -72,7 +81,7 @@ export function ServiceView({ templateId }: { templateId: string }) {
 
       {/* On a phone the options come right after the description, before the
           people: price first is the point of this page. */}
-      <div className="grid gap-8 md:grid-cols-[1fr_340px] md:gap-x-8 md:gap-y-2">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_340px] md:gap-x-8 md:gap-y-2">
         <div className="md:col-start-1">
           <figure className="relative -mx-4 mb-6 aspect-[16/10] overflow-hidden bg-subtle sm:mx-0 sm:rounded-[var(--radius-xl)] md:aspect-[16/8]">
             <Image src={realPhoto ?? categoryPhoto(template.category)} alt={realPhoto ? template.name : ""} fill priority sizes="(min-width: 1024px) 640px, 100vw" className="object-cover" />
@@ -162,7 +171,7 @@ export function ServiceView({ templateId }: { templateId: string }) {
               <ul className="mt-4 space-y-3">
                 {ranked.map((p) => (
                   <li key={p.id}>
-                    <ProOffer pro={p} templateId={templateId} maxPrice={maxPrice} />
+                    <ProOffer pro={p} templateId={templateId} options={options.get(p.id)!} />
                   </li>
                 ))}
               </ul>
@@ -186,13 +195,11 @@ export function ServiceView({ templateId }: { templateId: string }) {
   )
 }
 
-function ProOffer({ pro, templateId, maxPrice }: { pro: Pro; templateId: string; maxPrice: number }) {
+function ProOffer({ pro, templateId, options }: { pro: Pro; templateId: string; options: ReturnType<typeof listedOptions> }) {
   const state = useApp()
-  const listing = servicesOf(state, pro.id).find((s) => s.templateId === templateId)
-  const start = listedOptions(getTemplate(templateId)!, listing?.prices ?? {}, state.platform?.studioBookingOpen).filter((o) => !maxPrice || o.minimumTotal <= maxPrice).sort((a, b) => a.minimumTotal - b.minimumTotal)[0]
+  const start = options.reduce((best, option) => option.minimumTotal < best.minimumTotal ? option : best)
   const from = start?.unitPrice ?? null
-  const photos = state.works
-    .filter((w) => w.proId === pro.id)
+  const photos = worksOf(state, pro.id)
     .sort((a, b) => Number(b.templateId === templateId) - Number(a.templateId === templateId))
     .map((w) => w.images[0])
     .filter(Boolean)

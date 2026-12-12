@@ -1,8 +1,8 @@
 # 360dep - Làm Đẹp Tại Nhà — app iOS / Android
 
 Tên hiển thị trên kho ứng dụng và cấu hình native: **360dep - Làm Đẹp Tại Nhà**
-(24 ký tự, giới hạn kho là 30). `app.json` chuẩn bị phiên bản **1.2.2**;
-tên dưới biểu tượng trên thiết bị đổi sau khi người dùng cài bản build mới.
+(24 ký tự, giới hạn kho là 30). `app.json` khai báo phiên bản **1.6.0**.
+Tên dưới biểu tượng trên thiết bị đổi sau khi người dùng cài bản build mới.
 Slug EAS `360dep`, bundle ID/package `vn.dep360.app` và scheme `dep360` giữ nguyên.
 
 Ngày 28/10/2026: đã lưu tên mới trong App Store Connect ở bản nháp 1.2.2
@@ -25,10 +25,12 @@ npx expo start               # i = iOS simulator, a = Android
 
 | Biến | Giá trị |
 |---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` | `https://ohjrocksurzkypcbfkha.supabase.co` |
+| `EXPO_PUBLIC_SUPABASE_URL` | `https://360dep.supabase.co` |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | anon / publishable key của project |
 
 Thiếu biến thì app vẫn mở và nói rõ "App chưa kết nối máy chủ".
+
+Build production cũng chấp nhận tên miền gốc của cùng dự án (`https://ohjrocksurzkypcbfkha.supabase.co`) để tương thích cấu hình EAS hiện có. OAuth dùng tên miền `360dep.supabase.co`.
 
 **Đăng nhập Google** đi qua `dep360://auth/callback` (đã có trong Redirect URLs của Supabase).
 Trong Expo Go, redirect là `exp://…` và Supabase sẽ không nhận; để thử đăng nhập cần development build:
@@ -58,8 +60,8 @@ lỗi của database hiện nguyên văn) · Lịch hẹn + chi tiết (dòng th
 Tin nhắn (Realtime, `send_message`, `mark_thread_read`, `open_thread`) · Thông báo · Tôi (đã lưu, địa chỉ,
 đổi sang Đối tác, mật khẩu, đăng xuất, xoá tài khoản) · Đăng nhập bằng số điện thoại hoặc email + mật khẩu (qua `/api/auth/*` của web rồi `setSession`), Google hoặc Apple; thêm/đổi số điện thoại trong Tôi (`set_my_phone`); tài khoản đăng ký bằng số được mời thêm email để lấy lại mật khẩu.
 
-Studio: Hôm nay (lịch cần gọi xác nhận với đếm ngược `confirm_by` + bấm để gọi, lịch hôm nay + chỉ đường,
-thu nhập tuần từ lịch đã hoàn thành) · Việc mới (`send_offer` / `withdraw_offer`) · Đăng tác phẩm
+Studio: Hôm nay (lịch cần xác nhận với đếm ngược `confirm_by` + bấm để gọi, lịch hôm nay + chỉ đường,
+thu nhập tuần từ lịch đã hoàn thành) · Việc mới (nhận theo giá khách chọn qua `take_job`) · Đăng tác phẩm
 (camera/thư viện, ảnh được nén lại bằng expo-image-manipulator nên mất EXIF/GPS, tải lên bucket `works` dưới `<uid>/…`,
 insert `works` như `saveWork()` của web) · Lịch · Tôi (bật/tắt nhận lịch).
 
@@ -67,8 +69,8 @@ Thêm trong bản này (thay cho link web):
 - **Địa chỉ** thêm/sửa/xoá/đặt mặc định ngay trong app (`dia-chi/`, bảng `addresses` như `saveAddress()` của web).
 - **Đặt lịch khi chưa đăng nhập**: bước 3 cho chọn thành phố/quận để ước tính phí; "Đăng nhập để đặt" mở đăng nhập
   rồi quay lại đúng bước, giữ nguyên lựa chọn. Có nút ✕ và hỏi trước khi bỏ lịch đang đặt.
-- **Đăng yêu cầu** (nút ＋, `post_job`), **Yêu cầu của tôi** + báo giá + chọn báo giá (`accept_offer`),
-  **viết đánh giá** (`write_review`: sao, thẻ, chữ, tối đa 3 ảnh vào bucket `reviews`), **Tuyển mẫu** (`apply_casting`).
+- **Đăng yêu cầu** (nút ＋, `post_job`), **Yêu cầu của tôi** và trạng thái ghép lịch,
+  **viết đánh giá** (`write_review`: sao, thẻ, chữ, tối đa 3 ảnh vào bucket `reviews`), **Tuyển mẫu** đang tạm đóng cùng xác minh danh tính.
 - **Báo cáo / chặn** (nút ⋯ ở tin nhắn, bài đăng, hồ sơ, lịch hẹn, tin tuyển mẫu): báo cáo ghi bảng `reports` như
   `fileReport()`; chặn gọi `block_user` và ẩn ngay trên máy (lưu trong Keychain). Tôi › Người đã chặn.
 - **Điều khoản**: lần đăng nhập đầu trên máy phải đồng ý (lưu SecureStore), link `/chinh-sach`.
@@ -95,22 +97,13 @@ Thêm trong bản này (thay cho link web):
   `<TEAMID>.vn.dep360.app`.
 - `ios.config.usesNonExemptEncryption = false` đã đặt (chỉ dùng HTTPS).
 
-## TODO chờ database (đang thêm song song, app gọi phòng thủ)
+## Phạm vi tính năng
 
-- `block_user` / `unblock_user` + `user_blocks`: tên tham số chưa chốt; `src/data/safety.ts` thử lần lượt `p_target`,
-  `p_account`, `p_user`, `p_blocked` (sửa `ARG_NAMES` khi migration chốt). Chưa có thì chặn chỉ có hiệu lực trên máy,
-  và app nói rõ.
-- `register_push_token` + `push_tokens`: chưa có thì bỏ qua im lặng. Chưa có RPC huỷ token khi đăng xuất.
-- `dispute_no_show`, time blocks, `free_days`: app chưa dùng.
+- App có đăng ký và chỉnh sửa hồ sơ đối tác, bảng giá, nơi phục vụ, giờ làm và gửi duyệt tại `/ho-so-doi-tac`. Quản lý ngày nghỉ trong `/studio/lich` và ví tại `/vi`.
+- Chat có gửi ảnh. Chi tiết lịch hỗ trợ đổi giờ, báo vắng mặt và khiếu nại. Chặn tài khoản dùng `block_user` và `unblock_user`. Push có đăng ký và huỷ token.
+- Nhóm MCN của đối tác mở trên web. Xác minh danh tính cũng dùng web khi được bật. Trình duyệt trong app có thể yêu cầu đăng nhập lại.
+- Xem [trạng thái từng luồng và phạm vi đã kiểm thử](../../docs/audits/2026-12-12-audit-optimization/FEATURES.md).
 
-## Vẫn mở trên web
-
-- Đăng ký đối tác, chọn nghề, dịch vụ và ba mức giá, nơi phục vụ, giờ làm, tác phẩm và gửi duyệt đã có flow native
-  `/ho-so-doi-tac`. Tiến độ tính theo dữ liệu đã lưu; giờ gợi ý và lựa chọn chưa lưu chưa mở lịch nhận khách.
-- Ngày nghỉ, ví và xác minh danh tính vẫn mở trên web. Trình duyệt trong app không dùng chung phiên, có thể phải
-  đăng nhập lại. Xem quy trình và điều kiện nhận job tại [QUY_TRINH_DOI_TAC_2026-10.md](../../docs/QUY_TRINH_DOI_TAC_2026-10.md).
-- Gửi ảnh trong chat; ảnh chat chỉ hiện nếu storage cho phiên người dùng ký URL (web ký bằng server).
-- Đổi giờ hẹn (`request_reschedule`), báo vắng mặt; người đăng tin tuyển mẫu xem người ứng tuyển trên web.
 - **Video:** chỉ hiện khi có cột `works.video_path`. Bucket `works` hiện chỉ nhận ảnh ≤ 5 MB, nên tải clip sẽ bị
   từ chối với câu báo rõ ràng. Clip được iOS xuất lại 720p, nhưng việc xoá metadata vị trí trong file video
   **chưa được kiểm chứng**: cần kiểm tra trước khi mở video cho người dùng thật.

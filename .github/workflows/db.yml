@@ -9,6 +9,11 @@ on:
       - "lib/catalog.ts"
       - "lib/geo.ts"
       - "lib/pricing.ts"
+      - "lib/chat-inbox.ts"
+      - "lib/chat-history.ts"
+      - "lib/read-pages.ts"
+      - "tests/rls.integration.test.ts"
+      - "scripts/test-db.sh"
       - "scripts/gen-*.ts"
       - ".github/workflows/db.yml"
 

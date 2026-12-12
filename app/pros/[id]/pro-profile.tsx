@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 
 import * as React from "react"
 import Image from "next/image"
@@ -492,7 +494,7 @@ function WorkGrid({ works }: { works: Work[] }) {
 /** Where and how they work, in the trade's own words. */
 /** Where the spa is, when it is open, how many beds and what it offers (owner, 08/11/2026). */
 function SpaFacts({ pro }: { pro: Pro }) {
-  const open = openState(pro.openingHours ?? [])
+  const open = openState(pro.openingHours ?? [], new Date(useNow()))
   const amenities = spaAmenities(pro)
   return (
     <div className="mt-4 space-y-3 rounded-[var(--radius-lg)] border border-line bg-surface p-4">

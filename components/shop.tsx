@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import { isNewArtist } from "@/lib/discovery"
 import * as React from "react"
 import Image from "next/image"
@@ -223,11 +225,11 @@ export function ArtistCard({
   priority?: boolean
 }) {
   const reviewed = showsAverage(pro.rating.count)
-  const isNew = isNewArtist(pro)
+  const isNew = isNewArtist(pro, useNow())
   const extra = photoCount - photos.length
   const facts = [pro.stats.completedJobs > 0 ? `${pro.stats.completedJobs} lịch` : null, km !== null ? `Cách bạn ${formatKm(km)}` : pro.district].filter(Boolean).join(" · ")
   return (
-    <Link href={href} className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-lg)] bg-surface transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raised)]">
+    <Link prefetch={false} href={href} className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-lg)] bg-surface transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raised)]">
       {photos.length ? (
         <span className="flex h-[196px] gap-[3px]">
           <span className="relative flex-[2] bg-subtle">

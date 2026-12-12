@@ -1,4 +1,6 @@
 "use client";
+
+import { useNow } from "@/lib/clock";
 import { useEffect, useState } from "react";
 import {
   mcnAdminReport,
@@ -18,7 +20,7 @@ export function McnReport({
   onSelect: (id: string) => void;
   organizations: { id: string; name: string }[];
 }) {
-  const today = todayISO();
+  const today = todayISO(useNow());
   const [from, setFrom] = useState(today.slice(0, 7) + "-01");
   const [to, setTo] = useState(today);
   const [org, setOrg] = useState("");
@@ -389,7 +391,7 @@ function PolicyPanel({
   data: McnAdminReport;
   action: ReturnType<typeof useMcnAction>;
 }) {
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const [share, setShare] = useState(Math.round(data.policy.feeShareRate * 1000) / 10),
     [hold, setHold] = useState(data.policy.holdDays),
     [minimum, setMinimum] = useState(data.policy.minimumPayout),

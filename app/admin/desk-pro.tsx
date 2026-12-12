@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -60,6 +62,7 @@ const LEDGER_KIND: Record<string, string> = {
  * so the list keeps its place.
  */
 export function ProDrawer({ proId, onClose, run }: { proId: string; onClose: () => void; run: Run }) {
+  const now = useNow()
   const [detail, setDetail] = React.useState<AdminProDetail | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [mode, setMode] = React.useState<null | "changes_requested" | "rejected" | "lock">(null)
@@ -237,7 +240,7 @@ export function ProDrawer({ proId, onClose, run }: { proId: string; onClose: () 
                   <Fact label="Xác minh CCCD" value={detail.identity === "verified" ? "Đã xác minh" : detail.identity === "pending" ? "Đang chờ" : "Chưa"} />
                   <Fact label="Đồng ý chính sách" value={detail.termsAcceptedAt ? localDate(detail.termsAcceptedAt) : "Chưa"} />
                   <Fact label="Tham gia" value={localDate(detail.createdAt)} />
-                  <Fact label="Gửi duyệt" value={detail.requestedAt ? timeAgo(detail.requestedAt) : "Chưa"} />
+                  <Fact label="Gửi duyệt" value={detail.requestedAt ? timeAgo(detail.requestedAt, now) : "Chưa"} />
                   <Fact label="Job xong" value={`${detail.completedJobs}${detail.ratingCount ? ` · ★ ${detail.rating.toFixed(1)} (${detail.ratingCount})` : ""}`} />
                   <Fact label="Phục vụ" value={detail.spaBeds !== null ? `Spa, ${detail.spaBeds} giường · ${detail.studioAddress ?? "chưa có địa chỉ"}` : [detail.homeService ? "Tại nhà" : null, detail.studioAddress ? "Tại tiệm" : null].filter(Boolean).join(", ") || "—"} />
                   <Fact label="Kinh nghiệm" value={detail.yearsExp ? `${detail.yearsExp} năm` : "—"} />
@@ -351,7 +354,7 @@ export function ProDrawer({ proId, onClose, run }: { proId: string; onClose: () 
                     {detail.history.map((h, i) => (
                       <li key={i} className="flex gap-3">
                         <span className="w-20 shrink-0 text-label text-muted" title={new Date(h.at).toLocaleString("vi-VN")}>
-                          {timeAgo(h.at)}
+                          {timeAgo(h.at, now)}
                         </span>
                         <span className="min-w-0">
                           <span className="font-medium">{h.who}</span> <span className="text-ink-soft">{h.text}</span>

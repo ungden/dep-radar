@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -19,7 +21,7 @@ export function BookingDesk({ booking: b }: { booking: AdminBookingDetail }) {
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
   // Fixed for this render pass, like the desk's other lists.
-  const [now] = React.useState(() => Date.now())
+  const now = useNow()
   const canCancel = ["pending", "confirmed", "in_progress"].includes(b.status)
   const canComplete = ["confirmed", "in_progress"].includes(b.status) && Date.parse(b.startsAt) <= now
 

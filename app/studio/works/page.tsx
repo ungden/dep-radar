@@ -10,7 +10,7 @@ import { Sheet } from "@/components/sheet"
 import { Button, Card, EmptyState, Field, PageHeader, inputClass } from "@/components/ui"
 import { deleteWork, saveWork } from "@/lib/api/actions"
 import { getTemplate } from "@/lib/catalog"
-import { proView, useApp, useRefresh, worksOf } from "@/lib/store"
+import { proView, useApp, useRefresh } from "@/lib/store"
 import { servicesOf } from "@/lib/store"
 import { uploadImage, uploadVideo, VIDEO_MAX_MB, VIDEO_MAX_SECONDS } from "@/lib/uploads"
 import { cn } from "@/lib/utils"
@@ -31,7 +31,7 @@ function WorksManager() {
   const state = useApp()
   const refresh = useRefresh()
   const proId = state.session!.proId!
-  const works = worksOf(state, proId)
+  const works = state.myWorks
   const listings = servicesOf(state, proId, true)
   const [adding, setAdding] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)

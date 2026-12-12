@@ -2,8 +2,8 @@
 
 Marketplace đặt lịch làm đẹp với chuyên viên freelancer (nail, makeup, chăm sóc da, tóc, mi & mày, massage).
 
-- **Khách hàng**: xem tác phẩm thật, tìm chuyên viên theo khu vực, đặt lịch (dịch vụ → thời gian → địa điểm, phí & cách thanh toán), quản lý lịch hẹn, hoặc **đăng yêu cầu** để freelancer gửi báo giá.
-- **Freelancer (Studio)**: thu nhập sau hoa hồng, xác minh danh tính (CCCD + selfie) để có dấu tick, nhận/từ chối yêu cầu đặt lịch, xem việc mới quanh khu vực và gửi báo giá, lịch làm theo ngày, quản lý dịch vụ & bảng giá, bật/tắt nhận job.
+- **Khách hàng**: xem tác phẩm thật, tìm chuyên viên theo khu vực, đặt lịch (dịch vụ → thời gian → địa điểm, phí & cách thanh toán), quản lý lịch hẹn, hoặc **đăng yêu cầu** theo gói và giá đã chọn. Đối tác đủ điều kiện nhận trước sẽ được ghép lịch.
+- **Freelancer (Studio)**: thu nhập sau hoa hồng, nhận/từ chối yêu cầu đặt lịch, xem và nhận việc mới quanh khu vực, lịch làm theo ngày, quản lý dịch vụ & bảng giá, bật/tắt nhận job.
 
 Một tài khoản có thể chuyển qua lại giữa hai chế độ.
 
@@ -12,31 +12,33 @@ Một tài khoản có thể chuyển qua lại giữa hai chế độ.
 | Chủ đề | Quy định | Code |
 | --- | --- | --- |
 | Danh mục dịch vụ | 360dep quy định tên, nội dung, gói (thời lượng/mức độ) và 2–3 mức giá mỗi gói (Phổ thông / Tiêu chuẩn / Cao cấp, khảo sát giá thị trường HN & HCM). Freelancer chỉ chọn dịch vụ trong danh mục và chọn một mức giá, không tự nhập giá. | `lib/catalog.ts` |
-| Phí khách hàng | 0đ phí nền tảng, không đặt cọc. Khách trả giá dịch vụ + phí di chuyển/đặt gấp nếu có; thanh toán online toàn bộ hoặc trả trực tiếp sau khi làm. | `lib/pricing.ts` |
-| Xác nhận lịch | Freelancer gọi điện cho khách xác nhận rồi mới nhận job, trong 2 giờ (đặt từ 21:00 đến 08:00 thì tới 10:00 sáng, nhưng không muộn hơn 1 giờ trước giờ hẹn); quá hạn tự huỷ. | `app/bookings/[id]` |
+| Phí khách hàng | 0đ phí nền tảng, không đặt cọc. Khách trả giá dịch vụ + phí di chuyển/đặt gấp nếu có. Mặc định trả trực tiếp sau khi làm. QR của sàn phụ thuộc cấu hình và trạng thái lịch. | `lib/pricing.ts` |
+| Xác nhận lịch | Freelancer nhận hoặc từ chối trong 2 giờ (đặt từ 21:00 đến 08:00 thì tới 10:00 sáng, nhưng không muộn hơn 1 giờ trước giờ hẹn); quá hạn tự huỷ. | `app/bookings/[id]` |
 | Hoa hồng | 20% trên giá dịch vụ cho lịch tạo mới, thu từ freelancer. Lịch cũ giữ mức phí đã chốt; không tính trên di chuyển/gấp. Hoàn thành lịch thì trừ phí vào ví, ví âm cần nạp đủ trước đơn mới. | `lib/pricing.ts` |
 | MCN | KTV tự nguyện vào một network đã duyệt; chia 20% khoản phí thực tế cho MCN (danh nghĩa KTV 80% / MCN 4% / sàn 16%). Giữ 7 ngày, thu đủ phí, không tranh chấp/hoàn phí; đối soát thủ công từ 100.000đ. | `docs/MCN_2026-10-28.md` |
 | Phí di chuyển | Dưới 5 km: 50.000đ; từ 5 km trở lên (kể cả trên 10 km): tối đa 100.000đ; ngoài bán kính freelancer thì không nhận làm tại nhà. | `lib/pricing.ts`, `lib/geo.ts` |
 | Phí đặt gấp | Bắt đầu trong vòng 3 giờ: +50.000đ. Không nhận lịch trong vòng 60 phút. | `lib/pricing.ts` |
-| Xác minh | Tự nguyện: chụp CCCD 2 mặt + selfie, AI (Gemini) đọc thẻ và so khuôn mặt. Đã xác minh có dấu tick, huy hiệu và được xếp trước. | `app/api/identity`, `app/studio/verify` |
+| Xác minh | Tạm đóng theo `IDENTITY_VERIFICATION_OPEN`. Đăng ký đối tác hiện không bắt buộc KYC. | `app/api/identity`, `app/studio/verify` |
 | Xếp hạng | Đã xác minh danh tính được xếp trước, sau đó theo điểm đánh giá (có trọng số) và số job. Không bán vị trí. | `lib/trust.ts` |
 | Đánh giá | Chỉ khách hoàn thành lịch hẹn; số sao + tag + nhận xét; freelancer chỉ phản hồi, không xoá. | `app/bookings/[id]/review` |
 
 ## Trạng thái hiện tại
 
-- Chỉ mở lịch freelancer di chuyển đến nhà hoặc địa điểm khách chọn. Lựa chọn đến studio và dịch vụ bắt buộc tại studio mặc định tắt. Bật lại tại Quản trị → Cấu hình → Đặt lịch tại studio (`platform_settings.studio_booking_open`); web và app mới tự đọc khi vào lại hoặc tối đa 60 giây khi đang dùng và có mạng, không cần sửa code/build lại. Dữ liệu studio và lịch đã đặt được giữ lại.
+- Mặc định freelancer di chuyển đến nhà hoặc địa điểm khách chọn. Spa nhận khách tại cơ sở theo luồng riêng. Lựa chọn đến studio và dịch vụ bắt buộc tại studio mặc định tắt. Bật lại tại Quản trị → Cấu hình → Đặt lịch tại studio (`platform_settings.studio_booking_open`); web và app mới tự đọc khi vào lại hoặc tối đa 60 giây khi đang dùng và có mạng, không cần sửa code/build lại. Dữ liệu studio và lịch đã đặt được giữ lại.
 
 - Production (`www.360dep.vn`) đọc và ghi Supabase thật. Luật giá, phí, lịch trống và trạng thái lịch hẹn nằm trong database (RLS + RPC), trình duyệt chỉ hiển thị.
-- Chuyên viên và tác phẩm đang hiện là **dữ liệu mẫu** (sinh từ `lib/data.ts`), có nhãn trên trang.
+- Dữ liệu mẫu trong `lib/data.ts` dùng để kiểm thử. Cờ `DEMO_DATA_LIVE` trong `lib/launch.ts` đang tắt.
 - **Đăng nhập** (Supabase Auth, không SMS/OTP): Google; Apple (nút chỉ hiện khi provider Apple đã bật); hoặc mật khẩu với **số điện thoại hoặc email**. Tài khoản tạo bằng số điện thoại dùng một email thay thế `84…@sdt.360dep.vn` cho tới khi người dùng thêm và xác nhận email thật (để lấy lại mật khẩu). Google, Apple và đăng ký bằng email hỏi số điện thoại một lần sau lần đăng nhập đầu; database không cho đặt lịch, đăng yêu cầu hay mở hồ sơ đối tác khi chưa có số.
 - **Khách và đối tác tách riêng**: khách chỉ thấy app đặt lịch; lối vào duy nhất cho người làm là `/doi-tac` (footer và dòng cuối trang Tôi). Nút chuyển chế độ chỉ hiện với tài khoản đã có hồ sơ đối tác.
-- Chưa có: thanh toán online, xác minh danh tính khi thiếu `GEMINI_API_KEY`, nạp ví tự động. Màn hình nói rõ những chỗ đó.
-- Kế hoạch sửa còn lại: `docs/AUDIT_2026-09-22.md`.
+- Thanh toán QR lịch hẹn mặc định tắt trong migration. Nếu quản trị bật và đã cấu hình, khách có thể tạo QR sau khi đối tác nhận lịch. Nạp ví phí qua SePay là luồng riêng.
+- [Rà soát tính năng web và app ngày 12/12/2026](docs/audits/2026-12-12-audit-optimization/FEATURES.md).
 
 ## Chạy local
 
+Web và bộ kiểm thử dùng Node.js 22.12+ hoặc 24 LTS. CI dùng Node.js 22.
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -53,9 +55,9 @@ npm run dev
 | `/pros`, `/pros/[id]` | Danh sách & hồ sơ chuyên viên (tác phẩm, dịch vụ, giới thiệu, đánh giá) |
 | `/book/[proId]` | Luồng đặt lịch 3 bước (gói → giờ → địa điểm & phí) |
 | `/bookings`, `/bookings/[id]`, `/bookings/[id]/review` | Lịch hẹn (dùng chung cho khách & freelancer), đánh giá |
-| `/requests`, `/requests/new`, `/requests/[id]` | Yêu cầu đã đăng & báo giá nhận được |
+| `/requests`, `/requests/new`, `/requests/[id]` | Yêu cầu đã đăng và trạng thái nhận việc |
 | `/saved`, `/me` | Đã lưu, Cá nhân |
-| `/studio`, `/studio/jobs`, `/studio/schedule`, `/studio/services`, `/studio/profile` | Khu vực freelancer: thu nhập, báo giá, lịch, bảng giá, xác minh & đánh giá |
+| `/studio`, `/studio/jobs`, `/studio/schedule`, `/studio/services`, `/studio/profile` | Khu vực freelancer: thu nhập, việc mới, lịch, bảng giá và đánh giá |
 | `/chinh-sach` | Chính sách phí, hoa hồng, huỷ lịch, xác minh & xếp hạng |
 
 ## Cơ sở dữ liệu

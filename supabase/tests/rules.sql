@@ -520,7 +520,7 @@ begin
       'create_booking', 'confirm_booking', 'decline_booking', 'start_booking', 'complete_booking',
       'mark_no_show', 'cancel_booking', 'request_reschedule', 'respond_reschedule', 'post_job',
       'send_offer', 'accept_offer', 'withdraw_offer', 'write_review', 'reply_review', 'open_thread',
-      'send_message', 'send_location', 'set_job_references', 'replace_working_hours', 'my_wallet_balance', 'mark_thread_read', 'delete_my_account',
+      'send_message', 'send_location', 'set_job_references', 'replace_working_hours', 'my_wallet_balance', 'mark_thread_read', 'mark_thread_read_through', 'delete_my_account',
       'set_my_phone', 'set_interests',
       -- MCN entry points enforce organization ownership, KTV consent and admin-only settlement
       'mcn_workspace', 'mcn_command', 'mcn_policy', 'mcn_admin_report',

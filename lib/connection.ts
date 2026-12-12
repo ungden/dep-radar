@@ -5,7 +5,7 @@
  * function takes "now" rather than reading the clock.
  */
 
-/** Days after completion in which both sides may review; reviews are blind until then. */
+/** Both sides may review during this window. Customer reviews publish on submit. */
 export const REVIEW_WINDOW_DAYS = 14
 /** How long after the booked end a forgotten job completes on its own. */
 export const AUTO_COMPLETE_HOURS = 24
@@ -61,21 +61,31 @@ export function reviewWindow(completedAt: string | null | undefined, now: Date):
   return { open: left > 0, daysLeft: Math.min(REVIEW_WINDOW_DAYS, Math.max(0, Math.ceil(left / DAY))) }
 }
 
-/** What a written-but-blind review says to its author. */
-export const BLIND_NOTE =
-  "Đánh giá sẽ hiện khi bên kia cũng đánh giá, hoặc sau 14 ngày. Hai bên không đọc được của nhau trước, nên không ai đánh giá để trả đũa."
+export const CUSTOMER_REVIEW_NOTICE =
+  "Đánh giá của bạn sẽ hiện công khai trên hồ sơ người làm ngay khi gửi. Sau khi đăng, bạn không thể sửa hoặc xoá."
+export const SAVED_REVIEW_NOTICE =
+  "Đã nhận đánh giá. Mở lại chi tiết lịch để kiểm tra trạng thái đăng."
+export const PARTNER_REVIEW_NOTICE =
+  "Nhận xét về khách không hiện công khai. Chỉ khách và người làm có lịch với khách mới xem được sau khi hệ thống mở quyền xem."
 
 /** Customer actions on a confirmed job, by the clock. */
-export function customerJobActions(input: { status: string; startsAt: Date; endsAt: Date }, now: Date) {
+export function customerJobActions(input: { status: string; startsAt: Date; endsAt: Date; startedAt?: string | null; firstLineMinutes?: number }, now: Date) {
   const active = input.status === "confirmed" || input.status === "in_progress"
   const t = now.getTime()
+  const start = input.startsAt.getTime()
+  const end = input.endsAt.getTime()
+  const actual = Date.parse(input.startedAt ?? "")
+  // A no-show is reported on the parent row. Auto-completion covers the whole cart.
+  const reportUntil = (input.firstLineMinutes ? start + input.firstLineMinutes * 60_000 : end) + AUTO_COMPLETE_HOURS * HOUR
   return {
     confirmDone: active && t >= input.startsAt.getTime(),
     // Not once the freelancer pressed "Bắt đầu": they say they are there.
     reportNoShow:
-      input.status === "confirmed" && t >= input.startsAt.getTime() + NO_SHOW_AFTER_MIN * 60_000 && t <= input.endsAt.getTime() + AUTO_COMPLETE_HOURS * HOUR,
-    /** When it completes by itself if nobody acts. */
-    autoCompleteAt: new Date(input.endsAt.getTime() + AUTO_COMPLETE_HOURS * HOUR),
+      input.status === "confirmed" && t >= input.startsAt.getTime() + NO_SHOW_AFTER_MIN * 60_000 && t <= reportUntil,
+    // The cron may run later or hold a booking with an open dispute.
+    autoCompleteAt: input.status === "in_progress" && Number.isFinite(actual)
+      ? new Date(end + Math.max(0, actual - start) + AUTO_COMPLETE_HOURS * HOUR)
+      : null,
   }
 }
 

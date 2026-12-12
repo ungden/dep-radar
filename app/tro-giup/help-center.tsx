@@ -68,7 +68,7 @@ export function HelpCenter() {
         ))}
       </div>
 
-      <Assistant audience={audience} query={query} setQuery={setQuery} matches={matches} onReveal={reveal} />
+      <Assistant key={audience} audience={audience} query={query} setQuery={setQuery} matches={matches} onReveal={reveal} />
 
       {HELP_TOPICS.map((topic) => {
         const list = entries.filter((e) => e.topic === topic.id)

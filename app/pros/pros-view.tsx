@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import { Suspense } from "react"
 import Link from "next/link"
@@ -12,7 +14,7 @@ import { CATEGORIES, categoryLabel, getTemplate } from "@/lib/catalog"
 import { ARTIST_SORTS, sortArtists, type ArtistSort } from "@/lib/discovery"
 import { isSpa, providerLocationOpen } from "@/lib/launch"
 import { moveRadio } from "@/lib/radio-navigation"
-import { distanceToCustomer, useApp } from "@/lib/store"
+import { distanceToCustomer, servicesOf, useApp, worksOf } from "@/lib/store"
 import { rankScore } from "@/lib/trust"
 import type { CategoryId, ServiceTemplate } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -70,7 +72,8 @@ function ChooseArtist() {
     const here = new Set(people.map((p) => p.pro.id))
     const counts = new Map<string, number>()
     for (const s of state.proServices) {
-      if (!s.active || !here.has(s.proId) || !Object.keys(s.prices).length || getTemplate(s.templateId)?.addon) continue
+      const template = getTemplate(s.templateId)
+      if (!s.active || !here.has(s.proId) || !Object.keys(s.prices).length || !template || template.addon || (template.studioOnly && !studioBookingOpen)) continue
       counts.set(s.templateId, (counts.get(s.templateId) ?? 0) + 1)
     }
     if (asked && !counts.has(asked)) counts.set(asked, 0)
@@ -78,28 +81,22 @@ function ChooseArtist() {
       .sort((a, b) => b[1] - a[1])
       .map(([id]) => getTemplate(id))
       .filter((t): t is ServiceTemplate => t !== undefined && (!category || t.category === category))
-  }, [people, state.proServices, asked, category])
+  }, [people, state.proServices, asked, category, studioBookingOpen])
 
   const chosen = asked ? getTemplate(asked) : undefined
-  const offersIt = (proId: string, templateId: string) => state.proServices.some((s) => s.proId === proId && s.templateId === templateId && s.active && Object.keys(s.prices).length > 0)
+  const offersIt = (proId: string, templateId: string) => servicesOf(state, proId).some((s) => s.templateId === templateId && Object.keys(s.prices).length > 0)
   const hasAddress = !isPro && Boolean(state.customerAddress)
   const [sort, setSort] = React.useState<ArtistSort>("near")
   // Nothing to measure from without an address: the next best order.
   const order = sort === "near" && !hasAddress ? "rated" : sort
   const sorts = hasAddress ? ARTIST_SORTS : ARTIST_SORTS.filter((s) => s.id !== "near")
   const matching = people.filter(({ pro }) => (chosen ? offersIt(pro.id, chosen.id) : !category || pro.categories.includes(category)))
-  const shown = sortArtists(matching, order)
+  const shown = sortArtists(matching, order, useNow())
 
   // Work of the chosen service first, so the card answers "how do they do this".
-  const worksOf = (proId: string) => state.works.filter((w) => w.proId === proId && w.images[0])
-  const photosOf = (proId: string) =>
-    [...worksOf(proId)]
-      .sort((a, b) => Number(b.templateId === chosen?.id) - Number(a.templateId === chosen?.id))
-      .slice(0, 3)
-      .map((w) => w.images[0])
-  const serviceNamesOf = (proId: string) =>
-    state.proServices
-      .filter((s) => s.proId === proId && s.active && Object.keys(s.prices).length > 0)
+  const serviceNamesOf = (listings: ReturnType<typeof servicesOf>) =>
+    listings
+      .filter((s) => Object.keys(s.prices).length > 0)
       .map((s) => getTemplate(s.templateId))
       .filter((t): t is ServiceTemplate => t !== undefined && !t.addon)
       .sort((a, b) => Number(b.id === chosen?.id) - Number(a.id === chosen?.id))
@@ -169,21 +166,27 @@ function ChooseArtist() {
                 {where}
               </p>
               <ul className="grid gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
-                {shown.map(({ pro, km }, i) => (
-                  <li key={pro.id}>
-                    <ArtistCard
-                      pro={pro}
-                      photos={photosOf(pro.id)}
-                      photoCount={worksOf(pro.id).length}
-                      services={serviceNamesOf(pro.id)}
-                      illustrationOf={chosen?.category ?? category ?? pro.categories[0] ?? "nail"}
-                      price={artistFromPrice(state.proServices, pro.id, chosen?.id, studioBookingOpen)}
-                      km={km}
-                      priority={i < 3}
-                      href={`/pros/${pro.id}${chosen ? `?album=${chosen.category}` : category ? `?album=${category}` : ""}`}
-                    />
-                  </li>
-                ))}
+                {shown.map(({ pro, km }, i) => {
+                  const listings = servicesOf(state, pro.id)
+                  const photos = worksOf(state, pro.id)
+                    .filter((w) => w.images[0])
+                    .sort((a, b) => Number(b.templateId === chosen?.id) - Number(a.templateId === chosen?.id))
+                  return (
+                    <li key={pro.id}>
+                      <ArtistCard
+                        pro={pro}
+                        photos={photos.slice(0, 3).map((w) => w.images[0])}
+                        photoCount={photos.length}
+                        services={serviceNamesOf(listings)}
+                        illustrationOf={chosen?.category ?? category ?? pro.categories[0] ?? "nail"}
+                        price={artistFromPrice(listings, pro.id, chosen?.id, studioBookingOpen)}
+                        km={km}
+                        priority={i < 3}
+                        href={`/pros/${pro.id}${chosen ? `?album=${chosen.category}` : category ? `?album=${category}` : ""}`}
+                      />
+                    </li>
+                  )
+                })}
               </ul>
               <p className="mt-5 text-meta text-muted">Xếp theo đánh giá thật, số lịch đã làm và trạng thái xác minh danh tính. Không ai trả tiền để lên đầu.</p>
             </>

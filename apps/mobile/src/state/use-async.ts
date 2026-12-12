@@ -3,39 +3,60 @@ import { useFocusEffect } from "expo-router"
 
 /**
  * A read that belongs to one screen: loads when the screen gains focus,
- * refreshes on pull, and keeps the last good value while it reloads.
+ * refreshes on pull, and keeps the last good value while it reloads. A
+ * refresh signal (e.g. unread count) doesn't change the record's identity.
  */
-export function useAsync<T>(load: (() => Promise<T>) | null, deps: React.DependencyList) {
-  const [value, setValue] = React.useState<T | undefined>(undefined)
-  const [error, setError] = React.useState<string | null>(null)
-  const [loading, setLoading] = React.useState(Boolean(load))
-  const [refreshing, setRefreshing] = React.useState(false)
+export function useAsync<T>(load: (() => Promise<T>) | null, deps: React.DependencyList, refreshSignal?: unknown) {
+  // A result may survive a retry, never a change of account or record.
+  const enabled = Boolean(load)
+  const initial = React.useMemo(() => ({
+    value: undefined as T | undefined,
+    error: null as string | null,
+    loading: enabled,
+    refreshing: false,
+  }), [enabled, ...deps])
+  const [state, setState] = React.useState(initial)
   const loadRef = React.useRef(load)
   loadRef.current = load
+  const active = React.useRef(initial)
+  const seq = React.useRef(0)
+  React.useLayoutEffect(() => {
+    active.current = initial
+    setState(initial)
+    return () => { ++seq.current }
+  }, [initial])
 
   const run = React.useCallback(async (pull = false) => {
     const fn = loadRef.current
-    if (!fn) {
-      setLoading(false)
-      return
-    }
-    if (pull) setRefreshing(true)
+    if (!fn || initial !== active.current) return
+    const request = ++seq.current
+    setState((s) => ({ ...s, loading: s.value === undefined, refreshing: pull }))
     try {
-      setValue(await fn())
-      setError(null)
+      const value = await fn()
+      if (request === seq.current) setState({ value, error: null, loading: false, refreshing: false })
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.")
-    } finally {
-      setLoading(false)
-      setRefreshing(false)
+      if (request !== seq.current) return
+      const error = e instanceof Error ? e.message : "Có lỗi xảy ra."
+      setState((s) => ({ ...s, error, loading: false, refreshing: false }))
     }
-  }, deps)
+  }, [initial])
+
+  const setValue = React.useCallback((next: React.SetStateAction<T | undefined>) => {
+    if (initial !== active.current) return
+    ++seq.current
+    setState((s) => ({
+      ...s,
+      value: typeof next === "function" ? (next as (prev: T | undefined) => T | undefined)(s.value) : next,
+      loading: false,
+      refreshing: false,
+    }))
+  }, [initial])
 
   useFocusEffect(
     React.useCallback(() => {
       void run()
-    }, [run]),
+    }, [run, refreshSignal]),
   )
 
-  return { value, error, loading, refreshing, reload: () => run(false), refresh: () => run(true), setValue }
+  return { ...(active.current === initial ? state : initial), reload: () => run(false), refresh: () => run(true), setValue }
 }

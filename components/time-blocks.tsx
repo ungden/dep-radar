@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import { Ban, Trash2 } from "lucide-react"
 import { Button, Card, Field, inputClass } from "@/components/ui"
@@ -42,7 +44,7 @@ export function TimeBlocks() {
   const act = useAct()
   const api: TimeBlockActions = actions
   const raw: RawBlock[] = state.myTimeBlocks
-  const today = todayISO()
+  const today = todayISO(useNow())
   const [date, setDate] = React.useState(today)
   const [from, setFrom] = React.useState("12:00")
   const [to, setTo] = React.useState("14:00")

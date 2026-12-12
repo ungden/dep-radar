@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -41,6 +43,7 @@ export function ApprovalsPanel({ queue, run }: { queue: ProfileQueueItem[]; run:
 }
 
 function ProfileCard({ item, run }: { item: ProfileQueueItem; run: Run }) {
+  const now = useNow()
   // When the AI wants changes, its reasons are a first draft of the note.
   const [note, setNote] = React.useState(item.ai && item.ai.decision !== "approved" ? item.ai.reasons.join("\n") : "")
   const [missing, setMissing] = React.useState(false)
@@ -77,7 +80,7 @@ function ProfileCard({ item, run }: { item: ProfileQueueItem; run: Run }) {
         </div>
         {item.previousNote && <Badge tone="info">Gửi lại</Badge>}
         <span className="text-label text-muted">
-          {item.requestedAt ? `Gửi duyệt ${timeAgo(item.requestedAt)}` : `Tạo ${timeAgo(item.createdAt)}`}
+          {item.requestedAt ? `Gửi duyệt ${timeAgo(item.requestedAt, now)}` : `Tạo ${timeAgo(item.createdAt, now)}`}
         </span>
       </div>
 
@@ -151,7 +154,7 @@ function ProfileCard({ item, run }: { item: ProfileQueueItem; run: Run }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={suggestion.tone}>{suggestion.label}</Badge>
                   <span className="text-label text-muted">
-                    {item.ai.model === "rules" ? "theo quy tắc" : item.ai.model} · {timeAgo(item.ai.createdAt)}
+                    {item.ai.model === "rules" ? "theo quy tắc" : item.ai.model} · {timeAgo(item.ai.createdAt, now)}
                   </span>
                 </div>
                 {item.ai.summary && <p className="mt-2 text-meta">{item.ai.summary}</p>}

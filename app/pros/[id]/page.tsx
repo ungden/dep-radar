@@ -72,11 +72,9 @@ export default async function ProPage({ params }: { params: Promise<{ id: string
   }
 
   return (
-    <>
+    <Suspense fallback={<PageSkeleton />}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <Suspense fallback={<PageSkeleton />}>
-        <ProProfile proId={pro.slug} name={pro.name} />
-      </Suspense>
-    </>
+      <ProProfile proId={pro.slug} name={pro.name} />
+    </Suspense>
   )
 }

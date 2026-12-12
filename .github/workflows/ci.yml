@@ -21,8 +21,26 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run catalog:check
       - run: npm test
       - run: npm run build
         env:
           # Metadata needs an absolute origin; the real value lives in Vercel.
           NEXT_PUBLIC_SITE_URL: https://dep360.vn
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run test:compat
+      - run: npm run typecheck
+      - run: npm run lint

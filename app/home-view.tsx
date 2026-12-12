@@ -19,7 +19,7 @@ import { getPro, useApp } from "@/lib/store"
 import type { Booking, CategoryId } from "@/lib/types"
 import { cn, formatDuration, formatPrice } from "@/lib/utils"
 import { REQUEST_GOALS } from "@/lib/request-goals"
-import { rebookCart } from "@/lib/service-cart"
+import { rebookHref } from "@/lib/service-cart"
 import { editorialTemplates, marketplaceFeed } from "@/lib/marketplace-feed"
 
 const DEMO_KEY = "dep360_demo_notice"
@@ -55,7 +55,7 @@ export function HomeView() {
           Làm đẹp tại nhà, <br />
           đúng giờ, giá rõ
         </h1>
-        <nav aria-label="Danh mục" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:gap-2.5 md:px-0">
+        <nav aria-label="Danh mục" className="no-scrollbar relative -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:gap-2.5 md:px-0">
           {rail.map((c, i) => (
             <React.Fragment key={c.id}>
               {spas.length && i === SPA_RING_INDEX ? <SpaBubble photo={state.works.find((w) => spas.some((s) => s.id === w.proId))?.images[0] ?? spaPhoto(0)} /> : null}
@@ -93,7 +93,7 @@ export function HomeView() {
           <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-6 md:gap-6 lg:grid-cols-4">
             {feed.slice(0, limit).map(({ id, pro, work, template, option, photo }, i) => {
               const href = work ? `/works/${work.id}?variant=${option.variant.id}` : `/pros/${pro.id}?service=${template.id}&variant=${option.variant.id}&tab=services`
-              return <Link key={id} href={href} className="group min-w-0 rounded-[var(--radius-md)]">
+              return <Link key={id} prefetch={false} href={href} className="group min-w-0 rounded-[var(--radius-md)]">
                 <span className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-accent-soft">
                   {photo ? <Image src={photo} alt="" fill priority={i < 4} sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
                     : <span aria-hidden className="grid size-14 place-items-center rounded-full bg-surface font-bold text-accent-dark">{pro.name.slice(0, 1)}</span>}
@@ -104,7 +104,7 @@ export function HomeView() {
                 <span className="block text-meta text-muted">{!pro.acceptingJobs ? "Tạm nghỉ nhận lịch" : pro.homeService && !template.studioOnly ? "Tại nhà" : "Tại cơ sở"}{option.minimumQuantity > 1 ? ` · từ ${option.minimumQuantity} người` : ""}</span>
               </Link>
             })}
-            {editorial.map((template) => <Link key={template.id} href={`/dich-vu/${template.id}`} className="group min-w-0">
+            {editorial.map((template) => <Link key={template.id} prefetch={false} href={`/dich-vu/${template.id}`} className="group min-w-0">
               <span className="relative block aspect-[5/4] overflow-hidden rounded-[var(--radius-md)] bg-accent-soft">
                 <Image src={categoryPhoto(template.category, template.id === "makeup-bridal" ? 1 : template.id === "makeup-daily" ? 2 : 0)} alt="" fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
                 <span className="absolute bottom-2 left-2 rounded bg-surface px-2 py-1 text-label">Ảnh minh hoạ</span>
@@ -181,7 +181,7 @@ function Rebook() {
           const image = bookingImage(state, b)
           return (
             <li key={b.id} className="w-[260px] shrink-0 md:w-auto">
-              <Link href={`/book/${b.proId}?cart=${encodeURIComponent(rebookCart(b))}`} className="flex items-center gap-3 rounded-[var(--radius-lg)] bg-surface p-3 hover:shadow-[var(--shadow-soft)]">
+              <Link href={rebookHref(b)} className="flex items-center gap-3 rounded-[var(--radius-lg)] bg-surface p-3 hover:shadow-[var(--shadow-soft)]">
                 <span className="relative size-14 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-subtle">
                   {image && <Image src={image} alt="" fill sizes="56px" className="object-cover" />}
                 </span>

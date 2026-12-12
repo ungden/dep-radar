@@ -1,4 +1,4 @@
-import { getTemplate, type CategoryId } from "@/shared"
+import { readPages, getTemplate, type CategoryId } from "@/shared"
 import { supabase, type Row } from "./supabase"
 
 export interface Account {
@@ -45,30 +45,41 @@ export const emptyMe: MeData = {
   bookedCategories: [],
 }
 
-export async function loadMe(uid: string, email: string): Promise<MeData> {
-  const [account, addresses, saved, follows, notes, messages, booked] = await Promise.all([
-    supabase.from("accounts").select("id, full_name, phone, active_role").eq("id", uid).maybeSingle(),
-    supabase.from("addresses").select("id, label, city, district, detail, note, lat, lng, is_default").eq("account_id", uid).order("created_at"),
-    supabase.from("saved_works").select("work_id").eq("account_id", uid),
-    supabase.from("follows").select("pro_id").eq("account_id", uid),
+export async function loadUnread(uid: string) {
+  const [notes, messages] = await Promise.all([
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("account_id", uid).is("read_at", null),
     // Row level security limits this to threads the caller is part of.
     supabase.from("messages").select("id", { count: "exact", head: true }).is("read_at", null).neq("sender_id", uid),
+  ])
+  return {
+    unreadNotifications: notes.error ? null : notes.count,
+    unreadMessages: messages.error ? null : messages.count,
+  }
+}
+
+/** A failed read must not replace that part of the account with an empty list. */
+export async function loadMe(uid: string, email: string): Promise<Partial<MeData>> {
+  const [account, addresses, saved, follows, booked] = await Promise.all([
+    supabase.from("accounts").select("id, full_name, phone, active_role").eq("id", uid).maybeSingle(),
+    supabase.from("addresses").select("id, label, city, district, detail, note, lat, lng, is_default").eq("account_id", uid).order("created_at"),
+    readPages(() => supabase.from("saved_works").select("work_id").eq("account_id", uid), ["work_id"]),
+    readPages(() => supabase.from("follows").select("pro_id").eq("account_id", uid), ["pro_id"]),
     supabase.from("bookings").select("template_id").eq("customer_id", uid).limit(50),
   ])
 
   const a = account.data as Row | null
-  return {
-    account: a
-      ? {
-          id: a.id,
-          fullName: a.full_name || "Bạn",
-          phone: a.phone ?? "",
-          activeRole: a.active_role === "pro" ? "pro" : "customer",
-          email,
-        }
-      : null,
-    addresses: ((addresses.data ?? []) as Row[]).map((r) => ({
+  const patch: Partial<MeData> = {}
+  if (!account.error) {
+    patch.account = a ? {
+      id: a.id,
+      fullName: a.full_name || "Bạn",
+      phone: a.phone ?? "",
+      activeRole: a.active_role === "pro" ? "pro" : "customer",
+      email,
+    } : null
+  }
+  if (addresses.data) {
+    patch.addresses = (addresses.data as Row[]).map((r) => ({
       id: r.id,
       label: r.label ?? "",
       city: r.city,
@@ -78,15 +89,16 @@ export async function loadMe(uid: string, email: string): Promise<MeData> {
       lat: typeof r.lat === "number" ? r.lat : null,
       lng: typeof r.lng === "number" ? r.lng : null,
       isDefault: Boolean(r.is_default),
-    })),
-    savedWorkIds: ((saved.data ?? []) as Row[]).map((r) => r.work_id),
-    followedProIds: ((follows.data ?? []) as Row[]).map((r) => r.pro_id),
-    unreadNotifications: notes.count ?? 0,
-    unreadMessages: messages.count ?? 0,
-    bookedCategories: ((booked.data ?? []) as Row[])
-      .map((r) => getTemplate(r.template_id)?.category)
-      .filter((c): c is CategoryId => Boolean(c)),
+    }))
   }
+  if (saved.data) patch.savedWorkIds = (saved.data as Row[]).map((r) => r.work_id)
+  if (follows.data) patch.followedProIds = (follows.data as Row[]).map((r) => r.pro_id)
+  if (booked.data) {
+    patch.bookedCategories = (booked.data as Row[])
+      .map((r) => getTemplate(r.template_id)?.category)
+      .filter((c): c is CategoryId => Boolean(c))
+  }
+  return patch
 }
 
 export interface NotificationItem {

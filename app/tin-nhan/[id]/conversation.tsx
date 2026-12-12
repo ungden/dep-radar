@@ -11,14 +11,17 @@ import { formatKm } from "@/components/shop"
 import { Sheet } from "@/components/sheet"
 import { SupportLink } from "@/components/support-link"
 import { Button, ButtonLink, PageHeader, inputClass } from "@/components/ui"
-import { listMessages, sendLocation, sendMessage, type ChatMessage, type ThreadHeader } from "@/lib/api/chat"
+import { listMessages, markThreadRead, sendLocation, sendMessage, type ChatMessage, type ThreadHeader } from "@/lib/api/chat"
 import { LOCATION_DENIED, LOCATION_FAILED, directionsLink, locationConfirm, mapsLink } from "@/lib/chat-location"
+import { prependChat, refreshChat, type ChatPage } from "@/lib/chat-history"
+import { chatRefresh } from "@/lib/chat-refresh"
 import { actions, useAct } from "@/lib/client-actions"
 import { CHAT_ASKS } from "@/lib/conduct"
 import { chatState, vnTime } from "@/lib/connection"
 import { distanceFromPointKm } from "@/lib/geo"
 import { useApp } from "@/lib/store"
 import { supabaseBrowser } from "@/lib/supabase/client"
+import { SUPABASE_URL } from "@/lib/supabase/env"
 import { uploadImage } from "@/lib/uploads"
 import { cn, localTime } from "@/lib/utils"
 
@@ -41,13 +44,16 @@ export function Conversation({
 }: {
   threadId: string
   header: ThreadHeader
-  initial: ChatMessage[]
+  initial: ChatPage<ChatMessage>
   /** The partner's view of this customer; null for the customer. */
   history: { withMe: number; overall: number } | null
 }) {
   const state = useApp()
   const mySpaPro = state.session?.proId ? state.pros.find((p) => p.id === state.session!.proId) : undefined
-  const [messages, setMessages] = React.useState(initial)
+  const [{ messages, hasOlder }, setPage] = React.useState(initial)
+  const [loadingOlder, setLoadingOlder] = React.useState(false)
+  const [olderFailed, setOlderFailed] = React.useState(false)
+  const [reloadFailed, setReloadFailed] = React.useState(false)
   const [draft, setDraft] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -64,9 +70,14 @@ export function Conversation({
   const gotLocation = messages.some((m) => !m.mine && m.point)
   const startsAt = header.startsAt
 
-  const reload = React.useCallback(async () => {
-    setMessages(await listMessages(threadId))
-  }, [threadId])
+  const { schedule: reload, cancel } = React.useMemo(() => chatRefresh(
+    () => listMessages(threadId),
+    (next) => {
+      setPage((prev) => refreshChat(prev, next))
+      setReloadFailed(false)
+    },
+    () => setReloadFailed(true),
+  ), [threadId])
 
   React.useEffect(() => {
     const client = supabaseBrowser()
@@ -79,28 +90,69 @@ export function Conversation({
       const { data } = await client.auth.getSession()
       if (cancelled) return
       if (data.session) await client.realtime.setAuth(data.session.access_token)
+      if (cancelled) return
       channel = client
         .channel(`thread:${threadId}`)
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "messages", filter: `thread_id=eq.${threadId}` },
-          () => void reload(),
+          reload,
         )
-        .subscribe()
-    })()
+        .subscribe((status) => {
+          if (!cancelled && status === "SUBSCRIBED" && !document.hidden) reload()
+        })
+    })().catch(() => { if (!cancelled) setReloadFailed(true) })
     // A tab that comes back from the background catches up.
-    const onFocus = () => void reload()
-    window.addEventListener("focus", onFocus)
+    const resume = () => { if (!document.hidden) reload() }
+    document.addEventListener("visibilitychange", resume)
+    window.addEventListener("focus", resume)
     return () => {
       cancelled = true
-      window.removeEventListener("focus", onFocus)
+      cancel()
+      document.removeEventListener("visibilitychange", resume)
+      window.removeEventListener("focus", resume)
       if (channel) void client.removeChannel(channel)
     }
-  }, [threadId, reload])
+  }, [threadId, reload, cancel])
+
+  const latest = messages.at(-1)?.id
+  // Rendering a link preview or fetching a hidden tab is not a read.
+  const acknowledged = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (!latest || blocked) return
+    const acknowledge = () => {
+      if (document.hidden || acknowledged.current === latest) return
+      acknowledged.current = latest
+      const retry = () => { if (acknowledged.current === latest) acknowledged.current = null }
+      void markThreadRead(threadId, latest).then((ok) => { if (!ok) retry() }, retry)
+    }
+    acknowledge()
+    document.addEventListener("visibilitychange", acknowledge)
+    window.addEventListener("focus", acknowledge)
+    return () => {
+      document.removeEventListener("visibilitychange", acknowledge)
+      window.removeEventListener("focus", acknowledge)
+    }
+  }, [threadId, latest, blocked])
 
   React.useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" })
-  }, [messages])
+  }, [latest])
+
+  const loadOlder = async () => {
+    if (loadingOlder || !messages.length) return
+    setLoadingOlder(true)
+    setOlderFailed(false)
+    const { id, createdAt } = messages[0]
+    try {
+      const older = await listMessages(threadId, { id, createdAt })
+      setPage((prev) => prependChat(prev, { id, createdAt }, older))
+    } catch {
+      setOlderFailed(true)
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
 
   const send = async (body: string, images: string[] = []) => {
     setBusy(true)
@@ -109,7 +161,7 @@ export function Conversation({
     setBusy(false)
     if (!result.ok) return setError(result.error)
     setDraft("")
-    await reload()
+    reload()
   }
 
   // The browser asks for permission the first time; nothing is read before the tap.
@@ -123,7 +175,7 @@ export function Conversation({
         setBusy(false)
         setSharing(false)
         if (!result.ok) return setError(result.error)
-        await reload()
+        reload()
       },
       (failure) => {
         setBusy(false)
@@ -181,6 +233,11 @@ export function Conversation({
       )}
       <ChatNotice defaultOpen={messages.length === 0} />
 
+      {hasOlder && (
+        <Button variant="ghost" disabled={loadingOlder} onClick={loadOlder}>
+          {loadingOlder ? "Đang tải…" : olderFailed ? "Thử tải lại tin nhắn cũ" : "Xem tin nhắn cũ hơn"}
+        </Button>
+      )}
       <div className="flex-1 space-y-2 pb-4">
         {messages.length === 0 && (
           <p className="py-10 text-center text-body text-muted">
@@ -197,7 +254,10 @@ export function Conversation({
             >
               {m.images.map((src) => (
                 <span key={src} className="relative mb-1.5 block aspect-square w-40 overflow-hidden rounded-xl bg-subtle">
-                  <Image src={src} alt="" fill sizes="160px" className="object-cover" />
+                  {/* Signed chat URLs must bypass the public image cache. */}
+                  <Image src={src} alt="" fill sizes="160px" className="object-cover"
+                    unoptimized={src.startsWith(`${SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/sign/chat/`)}
+                  />
                 </span>
               ))}
               {m.point ? (
@@ -214,6 +274,12 @@ export function Conversation({
         <div ref={bottom} />
       </div>
 
+      {reloadFailed && (
+        <p role="alert" className="mb-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-body text-danger">
+          Chưa tải được tin nhắn mới.{" "}
+          <button type="button" className="font-semibold underline" onClick={reload}>Thử lại</button>
+        </p>
+      )}
       {error && (
         <p role="alert" className="mb-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-body text-danger">
           {error}
