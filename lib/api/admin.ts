@@ -55,6 +55,7 @@ export interface AdminPro {
 }
 
 export interface AdminBooking {
+  mismatch: boolean
   id: string
   status: string
   date: string
@@ -204,51 +205,40 @@ function serviceName(templateId: string, variantId: string) {
   return variant && template.variants.length > 1 ? `${template.name} · ${variant.label}` : template.name
 }
 
-export async function adminBookings(limit = 300): Promise<AdminBooking[]> {
-  const supabase = await supabaseServer()
-  const { data, error } = await supabase
-    .from("bookings")
-    .select(`
-      id, status, starts_at, total, template_id, variant_id, created_at, confirm_by, at_home, district,
-      customer:accounts!bookings_customer_id_fkey (full_name),
-      pro:pros!bookings_pro_id_fkey (slug, display_name)
-    `)
-    .order("created_at", { ascending: false })
-    .limit(limit)
-  if (error) {
-    console.error("adminBookings failed:", error.message)
-    return []
-  }
-  return (data ?? []).map((b) => ({
-    id: b.id,
-    status: b.status,
-    date: localDate(b.starts_at),
-    time: localTime(b.starts_at),
-    proName: String(row(b.pro).display_name ?? "—"),
-    proSlug: String(row(b.pro).slug ?? ""),
-    customerName: String(row(b.customer).full_name ?? "—"),
-    total: b.total ?? 0,
-    serviceLabel: serviceName(b.template_id, b.variant_id),
-    createdAt: b.created_at,
-    confirmBy: b.confirm_by ?? null,
-    atHome: Boolean(b.at_home),
-    district: b.district ?? "",
+export async function adminBookings(filter: string, q: string, from: string, to: string, offset: number, id?: string): Promise<AdminBooking[]> {
+  const db = await supabaseServer()
+  const { data, error } = await db.rpc("desk_operations" as never, { p_action: "visits", p: { filter, q, from, to, offset, id } } as never)
+  if (error) throw new Error(messageFor(error))
+  return ((data ?? []) as Record<string, string>[]).map((b) => ({
+    id: b.id, status: b.status, date: localDate(b.starts_at), time: localTime(b.starts_at),
+    proName: b.provider || "—", proSlug: b.slug, customerName: b.customer || "—",
+    total: Number(b.total), serviceLabel: b.labels, createdAt: b.created_at, confirmBy: b.confirm_by,
+    atHome: Boolean(b.at_home), district: b.district ?? "", mismatch: Boolean(b.mismatch),
   }))
 }
 
-export async function adminReports(): Promise<AdminReport[]> {
+export async function reportCounts() {
+  const db = await supabaseServer()
+  const opts = { head: true, count: "exact" as const }
+  const [reports, claims] = await Promise.all([
+    db.from("reports").select("id", opts).in("status", ["open","reviewing"]),
+    db.from("no_show_compensation_requests").select("id", opts).eq("status","pending").not("dispute_report_id","is",null),
+  ])
+  if (reports.error || claims.error) throw new Error("Không tải được số báo cáo.")
+  return { open: reports.count ?? 0, claims: claims.count ?? 0 }
+}
+
+export async function adminReports(filter: string, offset: number): Promise<AdminReport[]> {
   const supabase = await supabaseServer()
-  const { data, error } = await supabase
+  const query = supabase
     .from("reports")
     .select(
       "id, reason, detail, status, created_at, updated_at, booking_id, resolution, staff_question, evidence_paths, target_account_id, accounts!reports_reporter_id_fkey (full_name), target:accounts!reports_target_account_id_fkey (full_name), work:works!reports_work_id_fkey (id, slug, title, image_paths, video_path, hidden_at, pro:pros!works_pro_id_fkey (display_name)), review:reviews!reports_review_booking_id_fkey (booking_id, rating, body, author_name, hidden_at)",
     )
-    .order("created_at", { ascending: false })
-    .limit(200)
-  if (error) {
-    console.error("adminReports failed:", error.message)
-    return []
-  }
+  const filtered = filter === "open" ? query.in("status", ["open", "reviewing"])
+    : filter === "closed" ? query.not("status", "in", "(open,reviewing)") : query
+  const { data, error } = await filtered.order("created_at", { ascending: false }).order("id").range(offset, offset + 30)
+  if (error) throw new Error(messageFor(error))
   const ids = (data ?? []).map((r) => r.id)
   const { data: claims } = ids.length
     ? await supabase.from("no_show_compensation_requests").select("id, amount, dispute_report_id").eq("status", "pending").in("dispute_report_id", ids)
@@ -536,12 +526,7 @@ export async function adminProDetail(proId: string): Promise<ActionResult<AdminP
       .order("created_at", { ascending: false })
       .limit(24),
     supabase.from("wallet_entries").select("amount, kind, note, created_at").eq("pro_id", proId).order("created_at", { ascending: false }),
-    supabase
-      .from("bookings")
-      .select("id, status, starts_at, total, template_id, variant_id, customer:accounts!bookings_customer_id_fkey (full_name)")
-      .eq("pro_id", proId)
-      .order("starts_at", { ascending: false })
-      .limit(10),
+    adminBookings("all", "", "", "", 0, proId),
     supabase
       .from("ai_decisions")
       .select("created_at, subject, decision, summary, override_decision, overridden_at, model")
@@ -625,13 +610,8 @@ export async function adminProDetail(proId: string): Promise<ActionResult<AdminP
       })),
       wallet: entries.reduce((n, e) => n + e.amount, 0),
       ledger: entries.slice(0, 8).map((e) => ({ amount: e.amount, kind: e.kind, note: e.note ?? "", createdAt: e.created_at })),
-      bookings: (bookings.data ?? []).map((b) => ({
-        id: b.id,
-        status: b.status,
-        date: localDate(b.starts_at),
-        customer: String(row(b.customer).full_name ?? "—"),
-        service: serviceName(b.template_id, b.variant_id),
-        total: b.total ?? 0,
+      bookings: bookings.slice(0,10).map(b => ({
+        id: b.id, status: b.status, date: b.date, customer: b.customerName, service: b.serviceLabel, total: b.total,
       })),
       history,
     },
@@ -832,6 +812,11 @@ export async function adminResetPassword(accountId: string): Promise<ActionResul
 
 export interface FinanceSummary {
   completed: number
+  opening: number
+  closing: number
+  qrIn: number
+  refunds: number
+  artistPaid: number
   gmv: number
   serviceRevenue: number
   commission: number
@@ -887,6 +872,11 @@ export async function financeReport(from: string, to: string): Promise<ActionRes
     ok: true,
     data: {
       summary: {
+        opening: num("opening"),
+        closing: num("closing"),
+        qrIn: num("qrIn"),
+        refunds: num("refunds"),
+        artistPaid: num("artistPaid"),
         completed: num("completed"),
         gmv: num("gmv"),
         serviceRevenue: num("serviceRevenue"),
@@ -1212,7 +1202,7 @@ export async function adminOverview(): Promise<AdminOverview> {
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
   const count = async (query: PromiseLike<{ count: number | null; error: { message: string } | null }>) => {
     const { count: n, error } = await query
-    if (error) console.error("adminOverview count failed:", error.message)
+    if (error) throw new Error(messageFor(error))
     return n ?? 0
   }
   const head = { count: "exact" as const, head: true }
@@ -1234,16 +1224,16 @@ export async function adminOverview(): Promise<AdminOverview> {
     count(
       supabase
         .from("bookings")
-        .select("id", head)
+        .select("id", head).eq("in_cart", false)
         .gte("starts_at", dayStart.toISOString())
         .lt("starts_at", dayEnd.toISOString())
         .in("status", ["pending", "confirmed", "in_progress", "completed"]),
     ),
-    count(supabase.from("bookings").select("id", head).eq("status", "pending")),
-    count(supabase.from("bookings").select("id", head).eq("status", "pending").lt("confirm_by", now.toISOString())),
-    count(supabase.from("bookings").select("id", head).gte("created_at", weekAgo)),
-    count(supabase.from("bookings").select("id", head).eq("status", "completed").gte("completed_at", weekAgo)),
-    count(supabase.from("bookings").select("id", head).eq("status", "cancelled").gte("cancelled_at", weekAgo)),
+    count(supabase.from("bookings").select("id", head).eq("in_cart", false).eq("status", "pending")),
+    count(supabase.from("bookings").select("id", head).eq("in_cart", false).eq("status", "pending").lt("confirm_by", now.toISOString())),
+    count(supabase.from("bookings").select("id", head).eq("in_cart", false).gte("created_at", weekAgo)),
+    count(supabase.from("bookings").select("id", head).eq("in_cart", false).eq("status", "completed").gte("completed_at", weekAgo)),
+    count(supabase.from("bookings").select("id", head).eq("in_cart", false).eq("status", "cancelled").gte("cancelled_at", weekAgo)),
     count(supabase.from("accounts").select("id", head).gte("created_at", weekAgo)),
     count(supabase.from("pros").select("id", head).gte("created_at", weekAgo)),
     count(supabase.from("pros").select("id", head).eq("published", false).is("suspended_at", null)),
@@ -1431,6 +1421,9 @@ export async function adminRequests(): Promise<ActionResult<{ jobs: AdminJob[]; 
 // One booking, in full -------------------------------------------------------------------
 
 export interface AdminBookingDetail {
+  lines: { id: string; name: string; quantity: number; total: number; status: string }[]
+  mismatch: boolean
+  refunded: number
   id: string
   status: string
   source: string
@@ -1462,9 +1455,17 @@ export interface AdminBookingDetail {
 export async function adminBookingDetail(id: string): Promise<AdminBookingDetail | null> {
   if (!(await isAdmin())) return null
   const service = supabaseAdmin()
-  const { data: b, error } = await service.from("bookings").select("*").eq("id", id).maybeSingle()
+  const { data: selected, error } = await service.from("bookings").select("*").eq("id", id).maybeSingle()
   if (error) throw new Error(messageFor(error))
-  if (!b) return null
+  if (!selected) return null
+  const b = selected.in_cart && selected.parent_booking_id
+    ? (await service.from("bookings").select("*").eq("id",selected.parent_booking_id).single().throwOnError()).data
+    : selected
+  if (!b || b.in_cart) return null
+  const children = await service.from("bookings").select("*").eq("parent_booking_id", b.id).eq("in_cart",true).order("id").throwOnError()
+  const lines = [b, ...children.data]
+  const sum = (key: "total" | "discount" | "service_price" | "commission" | "travel_fee" | "urgent_fee") =>
+    lines.reduce((n,x) => n + (x[key] ?? 0), 0)
   const [accounts, pro] = await Promise.all([
     service.from("accounts").select("id, full_name, phone").in("id", [b.customer_id, b.pro_id]),
     service.from("pros").select("slug, display_name, suspended_at").eq("id", b.pro_id).maybeSingle(),
@@ -1472,6 +1473,9 @@ export async function adminBookingDetail(id: string): Promise<AdminBookingDetail
   const account = (who: string) => (accounts.data ?? []).find((a) => a.id === who)
   return {
     id: b.id,
+    lines: lines.map(x => ({ id:x.id, name:serviceName(x.template_id,x.variant_id), quantity:x.quantity, total:x.total ?? 0, status:x.status })),
+    mismatch: lines.some(x => x.status !== b.status && !(x.status === "cancelled" && ["declined","expired","no_show"].includes(b.status))),
+    refunded: b.refunded_amount ?? 0,
     status: b.status,
     source: b.source,
     startsAt: b.starts_at,
@@ -1483,17 +1487,17 @@ export async function adminBookingDetail(id: string): Promise<AdminBookingDetail
     cancelledBy: b.cancelled_by,
     cancelReason: b.cancel_reason,
     paidAt: b.paid_at,
-    serviceLabel: serviceName(b.template_id, b.variant_id),
+    serviceLabel: lines.map(x => serviceName(x.template_id, x.variant_id)).join(" + "),
     note: b.note ?? "",
     atHome: Boolean(b.at_home),
     place: [b.address, b.district, b.city].filter(Boolean).join(", "),
     addressNote: b.address_note ?? "",
-    servicePrice: b.service_price,
-    travelFee: b.travel_fee,
-    urgentFee: b.urgent_fee,
-    total: b.total ?? 0,
-    discount: b.discount ?? 0,
-    commission: b.commission,
+    servicePrice: sum("service_price"),
+    travelFee: sum("travel_fee"),
+    urgentFee: sum("urgent_fee"),
+    total: sum("total"),
+    discount: sum("discount"),
+    commission: sum("commission"),
     customer: { id: b.customer_id, name: account(b.customer_id)?.full_name || "Khách", phone: account(b.customer_id)?.phone ?? null },
     pro: { id: b.pro_id, slug: pro.data?.slug ?? "", name: pro.data?.display_name || "Đối tác", phone: account(b.pro_id)?.phone ?? null, suspended: Boolean(pro.data?.suspended_at) },
   }

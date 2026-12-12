@@ -228,7 +228,7 @@ export function FinancePanel({ pros }: { pros: AdminPro[] }) {
   const today = todayISO(useNow())
   const [from, setFrom] = React.useState(monthStart(today))
   const [to, setTo] = React.useState(today)
-  const [data, setData] = React.useState<{ summary: FinanceSummary; byPro: FinanceByPro[] } | null>(null)
+  const [data, setData] = React.useState<{ summary: FinanceSummary; byPro: FinanceByPro[]; from: string; to: string } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [tick, setTick] = React.useState(0)
 
@@ -237,16 +237,16 @@ export function FinancePanel({ pros }: { pros: AdminPro[] }) {
     void financeReport(from, to).then((r) => {
       if (!live) return
       if (r.ok) {
-        setData(r.data)
+        setData({ ...r.data, from, to })
         setError(null)
       } else setError(r.error)
-    })
+    }).catch(() => { if (live) setError("Chưa tải được báo cáo. Thử lại.") })
     return () => {
       live = false
     }
   }, [from, to, tick])
 
-  const s = data?.summary
+  const s = !error && data?.from === from && data.to === to ? data.summary : null
   const range = `from=${from}&to=${to}`
   const presets: { label: string; from: string; to: string }[] = (() => {
     const d = new Date(`${today}T00:00:00`)
@@ -294,7 +294,7 @@ export function FinancePanel({ pros }: { pros: AdminPro[] }) {
         <>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             <Figure label="Tổng phí từ KTV" value={formatPrice(s.commission)} hint="Gồm phần chia MCN; chưa trừ chi phí" strong />
-            <Figure label="Khách trả người làm" value={formatPrice(s.gmv)} hint={`${s.completed} lịch hoàn thành`} />
+            <Figure label="Giá trị trước ưu đãi" value={formatPrice(s.gmv)} hint={`${s.completed} lịch hoàn thành`} />
             <Figure label="Tiền nạp ví vào" value={formatPrice(s.topupsSepay + s.topupsStaff)} hint={`SePay ${formatPrice(s.topupsSepay)} · tay ${formatPrice(s.topupsStaff)}`} />
             <Figure
               label="Đối tác đang nợ phí"
@@ -304,6 +304,8 @@ export function FinancePanel({ pros }: { pros: AdminPro[] }) {
             />
           </div>
           <Card className="grid grid-cols-2 gap-x-6 gap-y-1.5 p-4 text-body md:grid-cols-3">
+            <Line label="Giá trị sau ưu đãi" value={formatPrice(s.gmv - s.discounts)} />
+            <Line label="Phí còn lại sau MCN, voucher, giới thiệu và bù vắng" value={formatPrice(s.commission - s.mcnCommission - s.voucherCredits - s.referralPaid - s.noShowComp)} />
             <Line label="Hoa hồng MCN phát sinh" value={formatPrice(s.mcnCommission)} />
             <Line label="Sàn giữ sau chia MCN" value={formatPrice(s.commission - s.mcnCommission)} />
             <Line label="Đã chuyển MCN trong kỳ" value={formatPrice(s.mcnPaid)} />
@@ -320,6 +322,16 @@ export function FinancePanel({ pros }: { pros: AdminPro[] }) {
           </Card>
 
           <Card className="p-4">
+            <div className="mb-5 space-y-2 border-b border-line pb-4">
+              <Link className="font-bold text-accent-dark underline" href="/admin/cskh?tab=ledger">Đối soát QR theo giao dịch →</Link>
+              <Line label="Còn giữ đầu kỳ" value={formatPrice(s.opening)} />
+              <Line label="Đã nhận QR trong kỳ" value={formatPrice(s.qrIn)} />
+              <Line label="Đã chi đối tác" value={formatPrice(s.artistPaid)} />
+              <Line label="Đã hoàn khách" value={formatPrice(s.refunds)} />
+              <Line label="Còn giữ cuối kỳ" value={formatPrice(s.closing)} />
+              <Line label="Chênh lệch nội bộ" value={formatPrice(s.opening + s.qrIn - s.artistPaid - s.refunds - s.closing)} />
+              <p className="text-meta text-muted">Theo ngày thu và chi thực tế. Không gồm nạp ví, trả trực tiếp hoặc chuyển khoản chưa khớp. Cần so với sao kê ngân hàng.</p>
+            </div>
             <p className="font-semibold">Xuất file cho kế toán</p>
             <p className="mt-0.5 text-meta text-muted">
               File CSV mở bằng Excel. Phí từ KTV là tổng phí trước chia MCN. Phần sàn giữ chưa trừ voucher, hoàn phí, thuế và chi phí vận hành.
@@ -344,14 +356,14 @@ export function FinancePanel({ pros }: { pros: AdminPro[] }) {
                 <tr>
                   <th className="py-2 pr-2 font-medium">Người làm</th>
                   <th className="py-2 pr-2 text-right font-medium">Lịch xong</th>
-                  <th className="py-2 pr-2 text-right font-medium">Khách trả</th>
+                  <th className="py-2 pr-2 text-right font-medium">Trước ưu đãi</th>
                   <th className="py-2 pr-2 text-right font-medium">Hoa hồng</th>
                   <th className="py-2 pr-2 text-right font-medium">Đã nạp</th>
                   <th className="py-2 text-right font-medium">Ví hiện tại</th>
                 </tr>
               </thead>
               <tbody>
-                {data.byPro.map((p) => (
+                {data?.byPro.map((p) => (
                   <tr key={p.proId} className="border-t border-line">
                     <td className="py-2.5 pr-2">
                       <Link href={`/pros/${p.slug}`} className="font-semibold hover:underline">

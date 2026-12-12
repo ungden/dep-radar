@@ -134,7 +134,7 @@ begin
   -- Exercise the whole cart and the artist side of settlement in the same rollback.
   declare
     items jsonb := '[{"template":"nail-removal","variant":"remove","quantity":1},{"template":"nail-gel","variant":"hand","quantity":1}]';
-    line uuid; report uuid; full_value uuid; net int; new_ref text := 'sepay:'||(base+2)::text;
+    before_summary jsonb; after_summary jsonb; exported jsonb; ticket jsonb; line uuid; report uuid; full_value uuid; net int; new_ref text := 'sepay:'||(base+2)::text;
     late_ref text := 'sepay:'||(base+3)::text;
   begin
     perform set_config('request.jwt.claim.sub',customer::text,true);
@@ -142,6 +142,13 @@ begin
     quote := public.cart_quote(artist,items,at_,true,addr);
     booking := public.create_cart_booking_once(gen_random_uuid(),artist,items,at_,true,addr,'','cash',(quote->>'total')::int,'{}');
     select id into strict line from public.bookings where parent_booking_id=booking and in_cart;
+    begin
+      update public.bookings set confirm_by=now()-interval '1 minute' where id in (booking,line);
+      perform public.expire_stale_bookings();
+      assert (select status='expired' from public.bookings where id=booking);
+      assert (select status='cancelled' from public.bookings where id=line);
+      raise exception 'restore pending fixture' using errcode='P1234';
+    exception when sqlstate 'P1234' then null; end;
     perform set_config('request.jwt.claim.sub',artist::text,true);
     perform public.confirm_booking(booking);
     assert (public.booking_checkout(booking)->>'watchQr')::boolean;
@@ -175,11 +182,83 @@ begin
     assert code<>invoice->>'memo';
     assert public.record_marketplace_transfer(new_ref,code,amount,null,'{}','1234567890','','')='credited';
     assert public.record_marketplace_transfer(new_ref,code,amount,null,'{}','1234567890','','')='duplicate';
+    perform set_config('request.jwt.claim.sub',admin_id::text,true);
+    set local role authenticated;
+    begin
+      perform public.admin_cancel_booking(line,'Không cho huỷ dịch vụ riêng');
+      assert false,'admin cancelled a paid cart line';
+    exception when check_violation then null; end;
+    -- Isolate an alternative valid outcome and roll it back before testing completion.
+    begin
+      perform public.admin_cancel_booking(booking,'Khách hủy cả lịch sau khi trả QR');
+      perform set_config('request.jwt.claim.sub',customer::text,true);
+      perform public.request_booking_cashout(booking,'TEST BANK','0987654321','CHECKOUT TEST');
+      perform set_config('request.jwt.claim.sub',admin_id::text,true);
+      perform public.admin_booking_money('reserve',booking);
+      perform public.admin_booking_money('sent',booking,jsonb_build_object('reference','REFUND-'||base::text));
+      reset role;
+      assert (select refunded_amount=amount and discount=0 from public.bookings where id=booking);
+      assert (select status='cancelled' from public.bookings where id=line);
+      assert not exists(select from public.wallet_entries w where w.booking_id in (booking,line) and w.kind='commission');
+      raise exception 'restore paid fixture' using errcode='P1234';
+    exception when sqlstate 'P1234' then null; end;
+    assert exists(select from jsonb_array_elements(public.desk_operations('ledger',jsonb_build_object('q',booking))) r
+      where (r->>'amount')::int=amount and (r->>'due')::int=amount);
+    perform public.desk_operations('team',jsonb_build_object('id',staff,'filter','dispatch'));
+    perform set_config('request.jwt.claim.sub',staff::text,true);
+    perform public.desk_operations('dispatch','{}');
+    assert jsonb_array_length(public.desk_operations('find',jsonb_build_object('q',booking)))=1;
+    ticket:=public.desk_operations('save',jsonb_build_object('customer',customer,'owner',staff,'filter','new','note','Test'));
+    assert (public.desk_operations('cases',jsonb_build_object('filter','mine'))->'items'->0->>'id')=ticket->>'id';
+    begin
+      perform public.desk_operations('save',ticket||jsonb_build_object('version',2,'owner',staff,'filter','done','note','Test'));
+      assert false,'stale edit overwrote case';
+    exception when check_violation then null; end;
+    begin
+      perform public.desk_operations('team',jsonb_build_object('id',staff,'filter','finance'));
+      assert false,'staff changed role';
+    exception when insufficient_privilege then null; end;
+    begin
+      perform public.desk_operations('ledger','{}');
+      assert false,'dispatch read ledger';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claim.sub',admin_id::text,true);
+    perform public.desk_operations('team',jsonb_build_object('id',staff,'filter','finance'));
+    perform set_config('request.jwt.claim.sub',staff::text,true);
+    perform public.desk_operations('ledger','{}');
+    begin
+      perform public.support_desk(null,'recent');
+      assert false,'finance read customer notes';
+    exception when insufficient_privilege then null; end;
+    reset role;
 
     perform set_config('request.jwt.claim.sub',artist::text,true);
     update public.bookings set starts_at=starts_at+(now()-at_)-interval '2 hours' where id in (booking,line);
     perform public.start_booking(booking);
+    perform set_config('request.jwt.claim.sub',admin_id::text,true);
+    set local role authenticated;
+    begin
+      perform public.admin_complete_booking(line,'Không cho đóng riêng');
+      assert false,'admin completed a single service';
+    exception when check_violation then null; end;
+    before_summary:=public.admin_finance_summary(current_date-2,current_date+2);
+    reset role;
+    assert not exists(select from public.wallet_entries w where w.booking_id=line and w.kind='commission');
+    perform set_config('request.jwt.claim.sub',artist::text,true);
     perform public.complete_booking(booking);
+    perform set_config('request.jwt.claim.sub',admin_id::text,true);
+    set local role authenticated;
+    after_summary:=public.admin_finance_summary(current_date-2,current_date+2);
+    assert (after_summary->>'completed')::int-(before_summary->>'completed')::int=1;
+    assert (after_summary->>'gmv')::int-(before_summary->>'gmv')::int=(quote->>'total')::int;
+    assert (after_summary->>'discounts')::int-(before_summary->>'discounts')::int=20000;
+    exported:=public.desk_operations('export',jsonb_build_object('from',current_date-2,'to',current_date+2));
+    assert (select count(*)=2 and bool_and(r->>'payment_method'='online') and sum((r->>'due')::int)=amount
+       and sum((r->>'received')::int)=amount from jsonb_array_elements(exported) r where r->>'visit_id'=booking::text);
+    assert jsonb_array_length(public.desk_operations('visits',jsonb_build_object('q',booking,'filter','all')))=1;
+    perform public.desk_operations('insights','{}');
+    reset role;
+    perform set_config('request.jwt.claim.sub',artist::text,true);
     assert public.booking_checkout(booking)->>'payoutState'='hold';
     begin
       perform public.request_booking_cashout(booking);

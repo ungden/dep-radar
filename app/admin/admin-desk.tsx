@@ -32,9 +32,10 @@ import {
 } from "lucide-react"
 import { Avatar, LogoMark } from "@/components/ui"
 import { Button, Card, EmptyState, inputClass } from "./ui"
-import { askReportInfo, decideCheck, decideNoShowCompensation, overrideAiDecision, recordTopup, reportChat, resolveReport, setAccountSuspended, setReviewHidden, setWorkHidden } from "@/lib/api/admin"
+import { Pager, useQueue } from "./queue"
+import { adminReports, askReportInfo, decideCheck, decideNoShowCompensation, overrideAiDecision, recordTopup, reportChat, resolveReport, setAccountSuspended, setReviewHidden, setWorkHidden } from "@/lib/api/admin"
 import { EvidenceGrid } from "@/components/evidence-picker"
-import type { AdminAction, AdminBooking, AdminOverview, AdminPro, AdminReport, AiDecisionItem, FeePolicyView, PendingCheck, PlatformSettings, ProfileQueueItem, ReportChatMessage } from "@/lib/api/admin"
+import type { AdminAction, AdminOverview, AdminPro, AdminReport, AiDecisionItem, FeePolicyView, PendingCheck, PlatformSettings, ProfileQueueItem, ReportChatMessage } from "@/lib/api/admin"
 import { ApprovalsPanel } from "./desk-approvals"
 import { CatalogPanel, CustomersPanel, FinancePanel, HelpQuestionsPanel, SettingsPanel } from "./desk-panels"
 import { BookingsPanel, OverviewPanel, ProsPanel, RequestsPanel, ReviewsPanel } from "./desk-ops"
@@ -59,7 +60,6 @@ export function AdminDesk({
   queue,
   checks,
   pros,
-  bookings,
   reports,
   aiLog,
   admin,
@@ -71,8 +71,7 @@ export function AdminDesk({
   queue: ProfileQueueItem[]
   checks: PendingCheck[]
   pros: AdminPro[]
-  bookings: AdminBooking[]
-  reports: AdminReport[]
+  reports: { open: number; claims: number }
   aiLog: { items: AiDecisionItem[]; last24h: number }
   admin: { settings: PlatformSettings; fees: FeePolicyView; log: AdminAction[] }
   overview: AdminOverview
@@ -112,8 +111,7 @@ export function AdminDesk({
     return result.ok
   }
 
-  const openReports = reports.filter((r) => r.status === "open" || r.status === "reviewing")
-  const claims = openReports.filter((r) => r.claim).length
+  const { open: openReports, claims } = reports
 
   const groups: NavGroup[] = [
     { title: null, items: [{ value: "overview", label: "Tổng quan", icon: LayoutDashboard }] },
@@ -135,7 +133,7 @@ export function AdminDesk({
         { value: "reviews", label: "Đánh giá", icon: Star, count: overview.lowReviews7d || undefined, alert: overview.lowReviews7d > 0 },
       ],
     },
-    { title: "An toàn", items: [{ value: "reports", label: "Báo cáo", icon: Flag, count: openReports.length, alert: openReports.length > 0 }] },
+    { title: "An toàn", items: [{ value: "reports", label: "Báo cáo", icon: Flag, count: openReports, alert: openReports > 0 }] },
     {
       title: "Tiền",
       items: [
@@ -246,13 +244,17 @@ export function AdminDesk({
               </p>
             )}
 
+          {tab === "overview" && <nav className="mb-4 flex flex-wrap gap-2">
+            {[["dispatch","Điều phối"],["cases","Gọi lại & giao ca"],["ledger","Đối soát QR"],["insights","Kinh doanh & rủi ro"],["team","Phân quyền"]].map(([id,label]) =>
+              <Link key={id} href={`/admin/cskh?tab=${id}`} className="rounded-lg border border-line bg-surface px-4 py-3 text-meta font-semibold text-accent-dark hover:bg-accent-soft">{label} →</Link>)}
+          </nav>}
           {tab === "overview" && mcnOverview}
           {tab === "overview" && (
             <OverviewPanel
               overview={overview}
               approvals={queue.length}
               checks={checks.length}
-              openReports={openReports.length}
+              openReports={openReports}
               claims={claims}
               aiLast24h={aiLog.last24h}
               pros={pros}
@@ -302,13 +304,13 @@ export function AdminDesk({
             />
           )}
 
-          {tab === "bookings" && <BookingsPanel key={view.filter} bookings={bookings} initialFilter={view.filter} />}
+          {tab === "bookings" && <BookingsPanel key={view.filter} initialFilter={view.filter} />}
 
           {tab === "requests" && <RequestsPanel run={run} />}
 
           {tab === "reviews" && <ReviewsPanel key={view.filter} initialFilter={view.filter} run={run} />}
 
-          {tab === "reports" && <ReportsPanel key={view.filter} reports={reports} initialFilter={view.filter} run={run} />}
+          {tab === "reports" && <ReportsPanel key={view.filter} initialFilter={view.filter} run={run} />}
           </div>
         </main>
       </div>
@@ -418,28 +420,29 @@ function Count({ n, alert }: { n: number; alert?: boolean }) {
 type ReportFilter = "open" | "closed" | "all"
 
 /** The inbox, open cases first; closed ones are one tap away for a follow-up. */
-function ReportsPanel({ reports, initialFilter, run }: { reports: AdminReport[]; initialFilter?: string; run: Run }) {
+function ReportsPanel({ initialFilter, run }: { initialFilter?: string; run: Run }) {
   const [filter, setFilter] = React.useState<ReportFilter>(initialFilter === "closed" || initialFilter === "all" ? initialFilter : "open")
-  const isOpen = (r: AdminReport) => r.status === "open" || r.status === "reviewing"
-  const test: Record<ReportFilter, (r: AdminReport) => boolean> = { open: isOpen, closed: (r) => !isOpen(r), all: () => true }
-  const shown = reports.filter(test[filter])
+  const [page,setPage] = React.useState(0)
+  const read = React.useCallback(() => adminReports(filter,page*30), [filter,page])
+  const { rows, failed, reload } = useQueue(read)
+  const shown = rows?.slice(0,30) ?? []
   return (
     <div className="space-y-3">
       <FilterChips
         label="Lọc báo cáo"
         value={filter}
-        onChange={setFilter}
+        onChange={(v) => { setFilter(v); setPage(0) }}
         items={[
-          { value: "open", label: "Đang mở", count: reports.filter(test.open).length },
-          { value: "closed", label: "Đã đóng", count: reports.filter(test.closed).length },
-          { value: "all", label: "Tất cả", count: reports.length },
+          { value: "open", label: "Đang mở"},
+          { value: "closed", label: "Đã đóng"},
+          { value: "all", label: "Tất cả"},
         ]}
       />
-      {shown.length === 0 && <EmptyState title={filter === "open" ? "Không có báo cáo nào đang mở" : "Chưa có báo cáo nào"} />}
+      {failed ? <button className="text-danger" onClick={reload}>Lỗi tải báo cáo. Thử lại</button> : !rows ? <p>Đang tải…</p> : shown.length === 0 && <EmptyState title={filter === "open" ? "Không có báo cáo nào đang mở" : "Chưa có báo cáo nào"} />}
       {shown.map((r) => (
-        <ReportCard key={r.id} report={r} run={run} />
+        <ReportCard key={r.id} report={r} run={async (...args) => { const ok = await run(...args); reload(); return ok }} />
       ))}
-      {reports.length >= 200 && <p className="text-label text-muted">Hiện 200 báo cáo mới nhất.</p>}
+      <Pager page={page} setPage={setPage} next={(rows?.length ?? 0)>30} />
     </div>
   )
 }

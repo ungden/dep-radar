@@ -22,8 +22,8 @@ export function BookingDesk({ booking: b }: { booking: AdminBookingDetail }) {
   const [notice, setNotice] = React.useState<string | null>(null)
   // Fixed for this render pass, like the desk's other lists.
   const now = useNow()
-  const canCancel = ["pending", "confirmed", "in_progress"].includes(b.status)
-  const canComplete = ["confirmed", "in_progress"].includes(b.status) && Date.parse(b.startsAt) <= now
+  const canCancel = !b.mismatch && ["pending", "confirmed", "in_progress"].includes(b.status)
+  const canComplete = !b.mismatch && ["confirmed", "in_progress"].includes(b.status) && Date.parse(b.startsAt) <= now
 
   const act = async (fn: () => Promise<{ ok: true } | { ok: false; error: string }>, done: string) => {
     const result = await fn()
@@ -61,11 +61,19 @@ export function BookingDesk({ booking: b }: { booking: AdminBookingDetail }) {
       </Card>
 
       <Card className="space-y-1 p-3.5 text-meta">
+        {b.mismatch && <p role="alert" className="text-danger">Dịch vụ lệch trạng thái. Đối soát trước khi xử lý lịch.</p>}
+        {b.lines.length > 1 && <div className="mb-3 space-y-1 border-b border-line pb-3">
+          {b.lines.map(x => <Money key={x.id} label={`${x.quantity} × ${x.name} · ${x.status}`} value={x.total} />)}
+        </div>}
         <Money label="Dịch vụ" value={b.servicePrice} />
         {b.travelFee > 0 && <Money label="Phí di chuyển" value={b.travelFee} />}
         {b.urgentFee > 0 && <Money label="Phí gấp" value={b.urgentFee} />}
         {b.discount > 0 && <Money label="Voucher 360dep" value={-b.discount} />}
-        <Money label="Tổng" value={b.total} strong />
+        {["cancelled","declined","expired","no_show"].includes(b.status)
+          ? <Money label="Giá trị lịch đã đóng" value={0} strong />
+          : <Money label="Tổng sau giảm" value={b.total - b.discount} strong />}
+        {b.paidAt && <Link className="inline-block py-2 font-semibold text-accent-dark" href={`/admin/cskh?tab=ledger&q=${b.id}`}>Kiểm tra giao dịch QR →</Link>}
+        {b.refunded > 0 && <Money label="Đã hoàn" value={b.refunded} />}
         <Money label="Phí 360dep" value={b.commission} />
       </Card>
 

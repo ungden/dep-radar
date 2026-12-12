@@ -3,6 +3,9 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { supabaseServer } from "@/lib/supabase/server"
 import { AssistedBooking } from "./assisted-booking"
+import { LiveRefresh } from "../queue"
+import { Lookup } from "./controls"
+import { Navigation, navigation, Pages, Panels, type Params, type Access, type Read } from "./panels"
 import { CustomerNote } from "./customer-note"
 
 export const dynamic = "force-dynamic"
@@ -23,24 +26,44 @@ const statusLabel: Record<string, string> = {
 const fmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" })
 const filters = [{ id: "stalled", label: "Cần xử lý" }, { id: "live", label: "Đang mở" }, { id: "failed", label: "Không hoàn thành" }, { id: "recent", label: "Gần đây" }]
 
-export default async function SupportDesk({ searchParams }: { searchParams: Promise<{ customer?: string; filter?: string }> }) {
-  const { customer, filter } = await searchParams
+export default async function SupportDesk({ searchParams }: { searchParams: Promise<Params> }) {
+  const params = await searchParams
+  const {customer,filter}=params
+  const page=Math.max(0,Number.parseInt(String(params.page),10)||0)
   const active = filters.find((f) => f.id === filter)?.id ?? "stalled"
   if (customer && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(customer)) notFound()
   const client = await supabaseServer()
-  const { data, error } = await client.rpc("support_desk" as never, { p_customer: customer ?? null, p_filter: active } as never)
-  if (error?.code === "42501" || (!error && !data)) notFound()
-  const desk = data as unknown as Desk | null
+  const read: Read = async <T,>(action:string,p:Record<string,unknown>) => {
+    const { data,error }=await client.rpc("desk_operations" as never,{p_action:action,p} as never)
+    if(error?.code==="42501") notFound()
+    if(error) throw new Error("Chưa tải được dữ liệu vận hành.")
+    return data as T
+  }
+  const access=await read<Access>("access",{})
+  const tab=params.tab||(access.role==="finance"?"ledger":"desk")
+  const entry=navigation(access.role).find(x=>x[0]===tab)
+  if(!entry) notFound()
+  const nav=<Navigation tab={tab} role={access.role}/>
+  if(tab!=="desk")return <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 md:px-8">
+    {nav}
+    <h1 className="text-[30px] font-bold">{entry[1]}</h1>
+    <Panels tab={tab} page={page} params={params} access={access} read={read}/>
+  </main>
+  const desk=await read<Desk>("desk",{customer,filter:active,offset:page*100})
+  if(!desk)notFound()
   const signals = desk && !customer ? await client.rpc("support_marketplace_signals" as never) : null
   const stages = (signals?.data ?? {}) as Record<string, number>
 
   return <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8">
+    {nav}
+    {!customer && <LiveRefresh/>}
     <header>
-      <Link href={customer ? "/admin/cskh" : "/admin"} className="inline-flex min-h-11 items-center text-meta font-semibold text-accent-dark">← {customer ? "Bàn CSKH" : "Vận hành"}</Link>
+      {customer && <Link href="/admin/cskh" className="inline-flex min-h-11 items-center text-meta font-semibold text-accent-dark">← Bàn CSKH</Link>}
       <h1 className="text-[30px] font-bold">{desk?.person?.name || "Bàn CSKH"}</h1>
       <p className="text-ink-soft">{desk?.person ? desk.person.phone || "Chưa có số điện thoại" : "Lịch cần xử lý và diễn biến từng lượt đặt."}</p>
     </header>
-    {error && <p role="alert" className="text-danger">Chưa tải được dữ liệu. Hãy tải lại trang.</p>}
+    <Lookup/>
+    {customer && <Link className="inline-block font-bold text-accent-dark" href={`/admin/cskh?tab=cases&customer=${customer}`}>Tạo việc, hẹn gọi lại hoặc giao ca →</Link>}
     {desk?.person ? <section className="space-y-4 rounded-xl border border-line bg-surface p-4">
       <h2 className="text-lead font-bold">Lịch sử hỗ trợ</h2>
       <CustomerNote key={desk.person.id} customerId={desk.person.id} />
@@ -84,5 +107,6 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
         </li>)}
       </ul> : <p className="text-ink-soft">Không có lịch trong nhóm này.</p>}
     </section>}
+    <Pages page={page} params={params} more={desk.bookings.length===100}/>
   </main>
 }

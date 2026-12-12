@@ -562,7 +562,7 @@ begin
       'cart_slot_beds',
       'add_customer_note', 'support_desk', 'support_marketplace_signals', 'note_marketplace_step',
       'booking_checkout', 'request_booking_cashout', 'admin_booking_money', 'support_assisted_booking', 'claim_campaign_voucher', 'admin_voucher_campaign',
-      'unregister_push_token', 'register_push_token_v2', 'create_cart_booking_once'
+      'unregister_push_token', 'register_push_token_v2', 'create_cart_booking_once', 'desk_operations'
     ]);
   assert msg is null, format('authenticated can execute: %s', msg);
 
