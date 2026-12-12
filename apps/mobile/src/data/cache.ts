@@ -6,8 +6,18 @@ import type { PublicData } from "./public"
  * screen and still works (read-only) when the network does not. AsyncStorage,
  * not SecureStore: this is public data and too big for the Keychain.
  */
-const VERSION = 1
+const VERSION = 2
 const key = (city: string | null) => `dep360.public.v${VERSION}.${city ?? "all"}`
+
+/** Old city snapshots could include the last viewer's unpublished portfolio. */
+export async function purgeLegacyCache() {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith("dep360.public.v1."))
+    if (keys.length) await AsyncStorage.multiRemove(keys)
+  } catch {
+    // Never read v1, even if this device cannot delete it on this launch.
+  }
+}
 
 export interface Cached {
   savedAt: number
@@ -19,7 +29,9 @@ export async function readCache(city: string | null): Promise<Cached | null> {
     const raw = await AsyncStorage.getItem(key(city))
     if (!raw) return null
     const parsed = JSON.parse(raw) as Cached
-    return parsed?.data?.pros ? parsed : null
+    const data = parsed?.data
+    return Number.isFinite(parsed?.savedAt) && Array.isArray(data?.pros) && Array.isArray(data.works)
+      && Array.isArray(data.reviews) && Array.isArray(data.services) && data.stats ? parsed : null
   } catch {
     return null
   }

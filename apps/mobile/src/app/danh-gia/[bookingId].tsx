@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker"
 import { Stack, router, useLocalSearchParams, useNavigation } from "expo-router"
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { BLIND_NOTE, REVIEW_ISSUE_TAGS, reviewTagsFor, reviewWindow } from "@/shared"
+import { CUSTOMER_REVIEW_NOTICE, SAVED_REVIEW_NOTICE, REVIEW_ISSUE_TAGS, reviewTagsFor, reviewWindow } from "@/shared"
 import { getBooking } from "@/data/bookings"
 import { formatDateLong } from "@/data/format"
 import { getMyReview, uploadReviewPhoto, writeReview } from "@/data/reviews"
@@ -106,7 +106,7 @@ export default function WriteReview() {
       submitted.published ? (
         <EmptyState title="Cảm ơn bạn!" text={`Đánh giá đã hiện trên hồ sơ ${b.pro.name}.`} action="Xem hồ sơ" onAction={toProfile} />
       ) : (
-        <EmptyState title="Đã lưu đánh giá" text={`${BLIND_NOTE} Trong lúc chờ, bạn vẫn sửa được.`} action="Xong" onAction={() => router.back()} />
+        <EmptyState title="Đã lưu đánh giá" text={SAVED_REVIEW_NOTICE} action="Xong" onAction={() => router.back()} />
       ),
     )
   if (mine?.publishedAt)
@@ -251,7 +251,7 @@ export default function WriteReview() {
         </View>
 
         <Txt v="meta" color={colors.muted}>
-          Còn {win.daysLeft} ngày để {editing ? "sửa" : "đánh giá"}. Đánh giá hiện công khai thì không sửa được nữa. Đánh giá được gắn nhãn “Đã đặt qua 360đẹp”; Artist không xoá được, chỉ trả lời công khai.
+          Còn {win.daysLeft} ngày để {editing ? "sửa" : "đánh giá"}. {CUSTOMER_REVIEW_NOTICE} Đánh giá được gắn nhãn “Đã đặt qua 360đẹp”; Artist không xoá được, chỉ trả lời công khai.
         </Txt>
         {error ? <ErrorNote text={error} /> : null}
       </ScrollView>

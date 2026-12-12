@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import { Suspense } from "react"
 import Image from "next/image"
@@ -34,6 +36,7 @@ export function SpaPageView() {
  * Makeup and the Artists stay the main page; this is one link from home.
  */
 function SpaList() {
+  const now = useNow()
   const state = useApp()
   const params = useSearchParams()
   const [service, setService] = React.useState<string | null>(params.get("service"))
@@ -57,7 +60,7 @@ function SpaList() {
 
   const shown = spas.filter(({ pro }) => {
     if (service && !listingsOf(pro).some((s) => s.templateId === service)) return false
-    if (openOnly && !openState(pro.openingHours ?? []).open) return false
+    if (openOnly && !openState(pro.openingHours ?? [], new Date(now)).open) return false
     if (ratedOnly && !(showsAverage(pro.rating.count) && pro.rating.average >= 4.5)) return false
     return true
   })
@@ -118,7 +121,9 @@ function Toggle({ active, solid, onClick, children }: { active: boolean; solid?:
 }
 
 function SpaCard({ spa, distance, index, listings, service, photo }: { spa: Pro; distance: number | null; index: number; listings: ProService[]; service: string | null; photo?: string }) {
-  const open = openState(spa.openingHours ?? [])
+  const now = useNow()
+  const day = todayISO(now)
+  const open = openState(spa.openingHours ?? [], new Date(now))
   const shown = (service ? listings.find((s) => s.templateId === service) : undefined) ?? [...listings].sort((a, b) => Math.min(...Object.values(a.prices)) - Math.min(...Object.values(b.prices)))[0]
   const template = shown ? getTemplate(shown.templateId) : undefined
   const variants = template?.variants.filter((v) => shown?.prices[v.id]) ?? []
@@ -128,15 +133,15 @@ function SpaCard({ spa, distance, index, listings, service, photo }: { spa: Pro;
   React.useEffect(() => {
     if (!shown || !first) return
     let live = true
-    void actions.cartSlotBedsFor({ proId: spa.id, items: [{ template: shown.templateId, variant: first.id, quantity: 1 }], date: todayISO() }).then((r) => {
+    void actions.cartSlotBedsFor({ proId: spa.id, items: [{ template: shown.templateId, variant: first.id, quantity: 1 }], date: day }).then((r) => {
       if (live && r.ok) setToday(r.data.filter((s) => s.freeBeds > 0).slice(0, 4))
     })
     return () => {
       live = false
     }
-  }, [spa.id, shown?.templateId, first?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [spa.id, shown?.templateId, first?.id, day]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const bookHref = (variant?: string, time?: string) => `/book/${spa.id}${shown ? `?service=${shown.templateId}&variant=${variant ?? first?.id ?? ""}${time ? `&date=${todayISO()}&time=${encodeURIComponent(time)}` : ""}` : ""}`
+  const bookHref = (variant?: string, time?: string) => `/book/${spa.id}${shown ? `?service=${shown.templateId}&variant=${variant ?? first?.id ?? ""}${time ? `&date=${day}&time=${encodeURIComponent(time)}` : ""}` : ""}`
 
   return (
     <article className="overflow-hidden rounded-[var(--radius-lg)] bg-surface">

@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import { requestCopy } from "@/lib/request-copy"
 import * as React from "react"
 import { Suspense } from "react"
@@ -125,6 +127,8 @@ function OrderGate() {
 }
 
 function OrderForm() {
+  const now = useNow()
+  const today = todayISO(now)
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -144,7 +148,7 @@ function OrderForm() {
       category: template.category,
       templateId: template.id,
       variantId: draft?.variantId ?? asked?.variant.id ?? requestSelection(template.id)!.variant.id,
-      date: draft && draft.date >= todayISO() ? draft.date : addDays(todayISO(), 2),
+      date: draft && draft.date >= today ? draft.date : addDays(today, 2),
     }
   })
 
@@ -180,7 +184,7 @@ function OrderForm() {
   const labels = tierLabels(variant)
   const tierLabel = labels[variant.tiers.indexOf(unit)] ?? ""
   const maxTotal = unit * heads + feeLimit + (isUrgent(date, time) ? POLICY.urgentFee : 0)
-  const valid = date >= todayISO() && atHome && Boolean(addressId) && (variant.sessions ?? 1) === 1
+  const valid = date >= today && atHome && Boolean(addressId) && (variant.sessions ?? 1) === 1
 
   const stepIndex = Math.max(0, STEPS.findIndex((s) => s.id === params.get("buoc")))
   const onLast = stepIndex === STEPS.length - 1
@@ -194,9 +198,8 @@ function OrderForm() {
     window.scrollTo({ top: 0 })
   }
 
-  const today = todayISO()
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i))
-  const openTimes = TIME_OPTIONS.filter((t) => !isTooSoon(date, t))
+  const openTimes = TIME_OPTIONS.filter((t) => !isTooSoon(date, t, new Date(now)))
   const timeOk = openTimes.includes(time) && date >= today
   const packageOk = (variant.sessions ?? 1) === 1 && atHome
   const canContinue = stepIndex === 0 ? packageOk : stepIndex === 1 ? timeOk : true

@@ -1,12 +1,17 @@
 const PRODUCTION_PROJECT_REF = 'ohjrocksurzkypcbfkha';
-const PRODUCTION_URL = `https://${PRODUCTION_PROJECT_REF}.supabase.co`;
+// Both names belong to this project. Existing EAS builds use the project ref,
+// while OAuth and the storefront use the vanity domain.
+const PRODUCTION_URLS = new Set([
+  'https://360dep.supabase.co',
+  `https://${PRODUCTION_PROJECT_REF}.supabase.co`,
+]);
 
 module.exports = ({ config }) => {
   if (process.env.EAS_BUILD_PROFILE !== 'production') return config;
 
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
   const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-  if (url !== PRODUCTION_URL || !key) {
+  if (!PRODUCTION_URLS.has(url) || !key) {
     throw new Error('Production builds require the verified 360dep Supabase URL and public key. Check the EAS production environment.');
   }
 

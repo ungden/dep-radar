@@ -1,14 +1,14 @@
 import * as React from "react"
 import { FlashList, type FlashListRef } from "@shopify/flash-list"
-import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router"
+import { Stack, router, useFocusEffect, useIsFocused, useLocalSearchParams } from "expo-router"
 import { Image } from "expo-image"
 import * as ImagePicker from "expo-image-picker"
 import * as Linking from "expo-linking"
 import * as Location from "expo-location"
 import * as WebBrowser from "expo-web-browser"
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from "react-native"
+import { Alert, AppState, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { isSpa, CHAT_ASKS, LOCATION_DENIED, LOCATION_FAILED, chatState, directionsLink, distanceFromPointKm, locationConfirm, roundPoint, vnTime } from "@/shared"
+import { prependChat, refreshChat, type ChatPage, isSpa, CHAT_ASKS, LOCATION_DENIED, LOCATION_FAILED, chatState, directionsLink, distanceFromPointKm, locationConfirm, roundPoint, vnTime } from "@/shared"
 import {
   CHAT_MAX_PHOTOS,
   customerHistory,
@@ -30,6 +30,7 @@ import { reencodePhoto } from "@/data/works"
 import { ChatNotice, CustomerNote, OffAppHint } from "@/components/conduct"
 import { useSafetyMenu } from "@/components/safety"
 import { useApp } from "@/state/app"
+import { withArrivals } from "@/state/chat-history"
 import { useKeyboardVisible } from "@/state/keyboard"
 import { colors, fonts, gutter, radius, hairline } from "@/theme"
 import { Button, IconButton } from "@/ui/button"
@@ -42,17 +43,24 @@ type Picked = { uri: string; width: number; height: number }
 
 /**
  * One conversation. New messages arrive over Supabase Realtime; reading marks
- * them read via mark_thread_read. A chat exists only around a match: it opens
+ * them read via mark_thread_read_through. A chat exists only around a match: it opens
  * when the freelancer accepts the booking and closes when the job ends
  * (threads.chat_status). While it is not open, a note replaces the box.
  */
 export default function Conversation() {
   const { id } = useLocalSearchParams<{ id: string }>()
+  const { uid } = useApp()
+  return <ConversationBody key={`${uid}:${id}`} id={id} />
+}
+
+function ConversationBody({ id }: { id: string }) {
   const app = useApp()
   const uid = app.uid
   const insets = useSafeAreaInsets()
   const list = React.useRef<FlashListRef<ChatMessage>>(null)
-  const [messages, setMessages] = React.useState<ChatMessage[]>([])
+  const [{ messages, hasOlder }, setPage] = React.useState<ChatPage<ChatMessage>>({ messages: [], hasOlder: false })
+  const [loadingOlder, setLoadingOlder] = React.useState(false)
+  const [olderFailed, setOlderFailed] = React.useState(false)
   const [loaded, setLoaded] = React.useState(false)
   const [header, setHeader] = React.useState<ThreadHeader | null>(null)
   const [text, setText] = React.useState("")
@@ -61,49 +69,93 @@ export default function Conversation() {
   const [sending, setSending] = React.useState(false)
   const [history, setHistory] = React.useState<{ withMe: number; overall: number } | null>(null)
   const input = React.useRef<TextInput>(null)
-  const { refreshMe } = app
+  const { refreshUnread } = app
+  const [active, setActive] = React.useState(AppState.currentState === "active")
+  const visible = React.useRef(false)
+  const pending = React.useRef<ChatMessage[] | null>(null)
   const keyboard = useKeyboardVisible()
   const blocked = header ? app.blocked.has(header.otherId) : false
   const safety = useSafetyMenu(header ? { accountId: header.otherId, name: header.name, onBlocked: () => router.back() } : null)
 
   React.useEffect(() => {
-    if (!uid || !id) return
-    let live = true
-    void threadHeader(id, uid).then((h) => live && setHeader(h))
-    listMessages(id, uid)
-      .then((m) => {
-        if (!live) return
-        setMessages(m)
-        setLoaded(true)
-        void markThreadRead(id).then(() => refreshMe())
-      })
-      .catch((e: Error) => live && setError(e.message))
-    const stop = subscribeThread(id, (row) => {
-      void messageFromRow(row, uid).then((m) => {
-        if (live) setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]))
-      })
-      if (row.sender_id !== uid) void markThreadRead(id).then(() => refreshMe())
-    })
-    return () => {
-      live = false
-      stop()
-    }
-  }, [id, uid, refreshMe])
+    const listener = AppState.addEventListener("change", (s) => setActive(s === "active"))
+    return () => listener.remove()
+  }, [])
 
-  // Pushes about this conversation stay quiet while it is on screen. Coming
-  // back to it re-reads whether it is open: the booking may have been
-  // accepted, or the job finished, meanwhile.
+  const reloadHistory = React.useCallback(async () => {
+    if (!uid || !visible.current) return
+    const arrivals: ChatMessage[] = []
+    pending.current = arrivals
+    try {
+      const history = await listMessages(id, uid)
+      if (pending.current !== arrivals) return
+      const latest = { ...history, messages: withArrivals(history.messages, arrivals) }
+      setPage((prev) => refreshChat(prev, latest))
+      setLoaded(true)
+    } catch (e) {
+      if (pending.current === arrivals) setError(e instanceof Error ? e.message : "Không tải được tin nhắn.")
+    } finally {
+      if (pending.current === arrivals) pending.current = null
+    }
+  }, [id, uid])
+
+  // Stack screens remain mounted when covered. Only a visible chat may
+  // acknowledge incoming messages or silence their notifications.
   useFocusEffect(
     React.useCallback(() => {
-      setOpenThread(id ?? null)
-      if (uid && id) void threadHeader(id, uid).then((h) => h && setHeader(h))
-      return () => setOpenThread(null)
-    }, [id, uid]),
+      if (!uid || !id || !active) return
+      let live = true
+      visible.current = true
+      setOpenThread(id)
+      void threadHeader(id, uid).then((h) => live && setHeader(h))
+      void reloadHistory()
+      const stop = subscribeThread(id, (row) => {
+        if (!live) return
+        void messageFromRow(row, uid).then((m) => {
+          if (!live) return
+          pending.current?.push(m)
+          setPage((prev) => ({ ...prev, messages: withArrivals(prev.messages, [m]) }))
+        })
+      })
+      return () => {
+        live = false
+        visible.current = false
+        pending.current = null
+        stop()
+        setOpenThread(null)
+      }
+    }, [id, uid, active, reloadHistory]),
   )
 
+  const loadOlder = async () => {
+    if (!uid || !visible.current || !messages.length || loadingOlder) return
+    setLoadingOlder(true)
+    setOlderFailed(false)
+    const before = messages[0]
+    try {
+      const page = await listMessages(id, uid, before)
+      if (visible.current) setPage((prev) => prependChat(prev, before, page))
+    } catch {
+      setOlderFailed(true)
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
+
+  const latestId = messages[messages.length - 1]?.id
+  const focused = useIsFocused()
   React.useEffect(() => {
-    if (messages.length) setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50)
-  }, [messages.length])
+    if (!focused || !active || !loaded || !latestId || !header || blocked) return
+    void markThreadRead(id, latestId).then((result) => {
+      if (result.ok && visible.current) refreshUnread()
+    }).catch(() => { /* Retry on the next visit. */ })
+  }, [id, latestId, focused, active, loaded, header, blocked, refreshUnread])
+
+  React.useEffect(() => {
+    if (!latestId) return
+    const timer = setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50)
+    return () => clearTimeout(timer)
+  }, [latestId])
 
   // A server without chat_status yet: leave the box open, send_message decides.
   const state = header?.chatStatus ? chatState(header.chatStatus) : { open: true, note: undefined }
@@ -156,7 +208,7 @@ export default function Conversation() {
       setText("")
       setPhotos([])
       // Realtime delivers our own message too; reload in case it is late.
-      void listMessages(id, uid).then(setMessages).catch(() => {})
+      void reloadHistory()
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không gửi được tin nhắn.")
     } finally {
@@ -187,7 +239,7 @@ export default function Conversation() {
               void threadHeader(id, uid).then(setHeader)
               return
             }
-            void listMessages(id, uid).then(setMessages).catch(() => {})
+            void reloadHistory()
           } catch {
             setError(LOCATION_FAILED)
           } finally {
@@ -352,6 +404,10 @@ export default function Conversation() {
                 />
               ) : null}
               <ChatNotice defaultOpen={messages.length === 0} />
+              {hasOlder ? (
+                <Button variant="secondary" disabled={loadingOlder} onPress={loadOlder}
+                  label={loadingOlder ? "Đang tải…" : olderFailed ? "Thử tải lại tin nhắn cũ" : "Xem tin nhắn cũ hơn"} />
+              ) : null}
             </>
           )
         }

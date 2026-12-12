@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto"
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator"
-import { VIDEO_MAX_BYTES, VIDEO_MAX_MB, stripVideoLocation } from "@/shared"
+import { readPages, VIDEO_MAX_BYTES, VIDEO_MAX_MB, stripVideoLocationInPlace } from "@/shared"
 import { messageFor, supabase, type Result } from "./supabase"
 
 /**
@@ -44,7 +44,7 @@ export async function uploadPhoto(uid: string, jpegUri: string): Promise<string>
 export async function uploadVideo(uid: string, uri: string): Promise<string> {
   const raw = await (await fetch(uri)).arrayBuffer()
   if (raw.byteLength > VIDEO_MAX_BYTES) throw new Error(`Clip quá ${VIDEO_MAX_MB} MB. Quay lại ở 1080p (không dùng 4K) nhé.`)
-  const { buffer } = stripVideoLocation(raw)
+  const { buffer } = stripVideoLocationInPlace(raw)
   const mov = uri.toLowerCase().endsWith(".mov")
   const path = `${uid}/${Crypto.randomUUID()}.${mov ? "mov" : "mp4"}`
   const { error } = await supabase.storage.from("videos").upload(path, buffer, {
@@ -103,11 +103,10 @@ export interface MyWork {
 }
 
 export async function listMyWorks(uid: string): Promise<MyWork[]> {
-  const { data, error } = await supabase
+  const { data, error } = await readPages(() => supabase
     .from("works")
-    .select("id, slug, title, template_id, image_paths")
-    .eq("pro_id", uid)
-    .order("created_at", { ascending: false })
+    .select("id, slug, title, template_id, image_paths, created_at")
+    .eq("pro_id", uid), ["-created_at", "id"])
   if (error) throw new Error("Không tải được tác phẩm. Kiểm tra kết nối rồi thử lại.")
   return ((data ?? []) as Record<string, any>[]).map((w) => ({
     id: w.id,

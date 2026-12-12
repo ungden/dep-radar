@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
@@ -10,7 +12,7 @@ import { Avatar, Button, ButtonLink, Card, StatusBadge, buttonClass, inputClass 
 import { actions as store, useAct } from "@/lib/client-actions"
 import { type AppState, getPro, useApp, worksOf } from "@/lib/store"
 import { getTemplate } from "@/lib/catalog"
-import { reviewWindow } from "@/lib/connection"
+import { bookingChatOpen, reviewWindow } from "@/lib/connection"
 import type { Booking } from "@/lib/types"
 import { addMinutes, cn, formatDateLong, formatPrice, localDate } from "@/lib/utils"
 
@@ -25,6 +27,7 @@ export function bookingImage(state: AppState, b: Booking) {
 export function BookingCard({ booking }: { booking: Booking }) {
   const state = useApp()
   const pro = getPro(state, booking.proId)
+  const now = useNow()
   const image = bookingImage(state, booking)
   if (!pro) return null
   return (
@@ -55,7 +58,7 @@ export function BookingCard({ booking }: { booking: Booking }) {
           <DeliveryLine booking={booking} />
         </div>
       </Link>
-      {(booking.status === "pending" || booking.status === "confirmed") && (
+      {(booking.status === "pending" || bookingChatOpen(booking.status)) && (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <ButtonLink href={`/bookings/${booking.id}`} variant="outline" size="sm">
             Xem chi tiết
@@ -80,7 +83,7 @@ export function BookingCard({ booking }: { booking: Booking }) {
             <ButtonLink href={`/pros/${pro.id}#danh-gia`} variant="outline" size="sm">
               Xem đánh giá
             </ButtonLink>
-          ) : reviewWindow(booking.completedAt, new Date()).open ? (
+          ) : reviewWindow(booking.completedAt, new Date(now)).open ? (
             // Written but blind: still the author's to change.
             <ButtonLink href={`/bookings/${booking.id}/review`} variant="outline" size="sm">
               {booking.review ? "Sửa đánh giá" : "★ Đánh giá"}
@@ -282,11 +285,7 @@ export function DeclineForm({
  * database expires the request and frees the slot. Show the real deadline.
  */
 export function ConfirmCountdown({ booking }: { booking: Booking }) {
-  const [now, setNow] = React.useState(() => Date.now())
-  React.useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
+  const now = useNow()
   const left = Date.parse(booking.confirmBy) - now
   if (!Number.isFinite(left)) return null
   const minutes = Math.max(0, Math.round(left / 60000))
@@ -303,7 +302,7 @@ export function ConfirmCountdown({ booking }: { booking: Booking }) {
 
 /** Photo & video: the files owed after the session. Only real dates. */
 export function DeliveryLine({ booking, forPro }: { booking: Booking; forPro?: boolean }) {
-  const [now] = React.useState(() => Date.now())
+  const now = useNow()
   const d = booking.delivery
   if (!d || booking.status !== "completed") return null
   if (d.acceptedAt) return <p className="mt-1.5 text-meta font-medium text-success">Đã nhận file</p>

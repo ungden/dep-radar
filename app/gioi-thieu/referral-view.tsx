@@ -5,7 +5,7 @@ import { CampaignCode } from "./campaign-code"
 import * as React from "react"
 import Link from "next/link"
 import { Gift, PauseCircle, Ticket, UserPlus } from "lucide-react"
-import { useNow } from "@/components/booking-extras"
+import { useNow } from "@/lib/clock"
 import { ShareLinkCard } from "@/components/booking-link"
 import { forgetReferralCode, readReferralCode } from "@/components/referral-capture"
 import { Button, ButtonLink, Card, inputClass } from "@/components/ui"
@@ -141,7 +141,7 @@ function Rules() {
 function ClaimCode() {
   const { referral } = useApp()
   const refresh = useRefresh()
-  const now = useNow(60_000)
+  const now = useNow()
   // A code kept from a friend's link fills the box; the server render has none.
   const stored = React.useSyncExternalStore(
     noSubscription,
@@ -228,7 +228,7 @@ function Rewards({ rewards }: { rewards: ReferralRewardItem[] }) {
 }
 
 function Vouchers({ vouchers }: { vouchers: VoucherItem[] }) {
-  const now = useNow(60_000)
+  const now = useNow()
   return (
     <section>
       <h2 className="text-lead font-bold tracking-tight">Voucher của bạn</h2>

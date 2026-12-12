@@ -17,7 +17,7 @@ const TABS = [
 
 /** Studio: the freelancer's side of the same app, on the system's own tab bar. */
 export default function StudioTabs() {
-  const { uid, myPro, data, me, switchMode } = useApp()
+  const { uid, myPro, data, loading, me, switchMode } = useApp()
   // Being in Studio is partner mode: say so once per visit, so the next launch opens here too.
   const marked = React.useRef(false)
   React.useEffect(() => {
@@ -27,7 +27,8 @@ export default function StudioTabs() {
   }, [uid, myPro, me.account, switchMode])
   // Bookings waiting for an answer, on the tab that lists them.
   const waiting = useBadgeCount(uid && myPro ? () => countPendingForPro(uid) : null, uid)
-  if (data && (!uid || !myPro)) return <Redirect href="/" />
+  // A cached public catalogue does not include unpublished partner profiles.
+  if (!uid || (data && !loading && !myPro)) return <Redirect href="/" />
   return (
     <NativeTabs {...tabBarProps}>
       {TABS.map((t) => (

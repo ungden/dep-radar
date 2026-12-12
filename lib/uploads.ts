@@ -1,9 +1,8 @@
 "use client"
 
-import { Upload } from "tus-js-client"
 import { SUPABASE_URL } from "./supabase/env"
 import { supabaseBrowser } from "./supabase/client"
-import { VIDEO_MAX_BYTES, VIDEO_MAX_MB, VIDEO_MAX_SECONDS, stripVideoLocation } from "./video-meta"
+import { VIDEO_MAX_BYTES, VIDEO_MAX_MB, VIDEO_MAX_SECONDS, stripVideoLocationInPlace } from "./video-meta"
 
 /**
  * Uploading a photo.
@@ -28,10 +27,13 @@ async function reencode(file: File, maxEdge = MAX_EDGE): Promise<Blob> {
   const canvas = document.createElement("canvas")
   canvas.width = Math.round(bitmap.width * scale)
   canvas.height = Math.round(bitmap.height * scale)
-  const context = canvas.getContext("2d")
-  if (!context) throw new Error("Trình duyệt không xử lý được ảnh này.")
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
+  try {
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Trình duyệt không xử lý được ảnh này.")
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  } finally {
+    bitmap.close()
+  }
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", QUALITY))
   if (!blob) throw new Error("Không nén được ảnh, thử ảnh khác nhé.")
@@ -51,7 +53,7 @@ export async function uploadImage(bucket: Bucket, file: File): Promise<string> {
 
   const { error } = await supabase.storage.from(bucket).upload(path, blob, {
     contentType: "image/jpeg",
-    cacheControl: "31536000",
+    cacheControl: PRIVATE.includes(bucket) ? "0" : "31536000",
     upsert: false,
   })
   if (error) throw new Error("Tải ảnh lên không thành công, thử lại nhé.")
@@ -76,34 +78,65 @@ export { VIDEO_MAX_BYTES, VIDEO_MAX_MB, VIDEO_MAX_SECONDS }
 export const VIDEO_MAX_COUNT = 30
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"]
 
-/** Loads just enough of the clip to know its length and to grab a poster frame. */
-async function probeVideo(file: File): Promise<{ seconds: number; poster: Blob }> {
+/** Avoid waiting forever on a malformed or unseekable video. */
+function waitForVideo(video: HTMLVideoElement, event: "loadedmetadata" | "seeked") {
+  return new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer)
+      video.removeEventListener(event, ready)
+      video.removeEventListener("error", fail)
+    }
+    const ready = () => { cleanup(); resolve() }
+    const fail = () => { cleanup(); reject(new Error("Trình duyệt không đọc được clip này. Thử xuất lại dạng MP4 nhé.")) }
+    const timer = setTimeout(fail, 15_000)
+    video.addEventListener(event, ready)
+    video.addEventListener("error", fail)
+  })
+}
+
+/** Evidence only needs the duration check. Public works also need a poster. */
+async function probeVideo(file: File, withPoster: true): Promise<Blob>
+async function probeVideo(file: File, withPoster: false): Promise<void>
+async function probeVideo(file: File, withPoster: boolean): Promise<Blob | void> {
   const url = URL.createObjectURL(file)
+  const video = document.createElement("video")
   try {
-    const video = document.createElement("video")
     video.muted = true
     video.playsInline = true
-    video.preload = "auto"
+    video.preload = "metadata"
+    const loaded = waitForVideo(video, "loadedmetadata")
     video.src = url
-    await new Promise<void>((resolve, reject) => {
-      video.onloadedmetadata = () => resolve()
-      video.onerror = () => reject(new Error("Trình duyệt không đọc được clip này. Thử xuất lại dạng MP4 nhé."))
-    })
+    await loaded
     const seconds = video.duration
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > VIDEO_MAX_SECONDS + 0.5) {
+      throw new Error(`Clip dài tối đa ${VIDEO_MAX_SECONDS} giây.`)
+    }
+    if (!withPoster) return
     // A frame a little in, so the poster is not the black first frame.
+    const seeked = waitForVideo(video, "seeked")
     video.currentTime = Math.min(0.5, seconds / 2)
-    await new Promise<void>((resolve) => (video.onseeked = () => resolve()))
+    await seeked
     const scale = Math.min(1, MAX_EDGE / Math.max(video.videoWidth, video.videoHeight))
     const canvas = document.createElement("canvas")
     canvas.width = Math.round(video.videoWidth * scale)
     canvas.height = Math.round(video.videoHeight * scale)
-    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const context = canvas.getContext("2d")
+    if (!context) throw new Error("Không lấy được ảnh bìa cho clip.")
+    context.drawImage(video, 0, 0, canvas.width, canvas.height)
     const poster = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", QUALITY))
     if (!poster) throw new Error("Không lấy được ảnh bìa cho clip.")
-    return { seconds, poster }
+    return poster
   } finally {
+    video.removeAttribute("src")
+    video.load()
     URL.revokeObjectURL(url)
   }
+}
+
+async function uploadBody(file: File): Promise<Blob> {
+  if (file.type === "video/webm") return file
+  const { buffer } = stripVideoLocationInPlace(await file.arrayBuffer())
+  return new Blob([buffer], { type: file.type })
 }
 
 /**
@@ -121,6 +154,7 @@ async function uploadResumable(
   const { data } = await supabaseBrowser().auth.getSession()
   const token = data.session?.access_token
   if (!token) throw new Error("Cần đăng nhập.")
+  const { Upload } = await import("tus-js-client")
   await new Promise<void>((resolve, reject) => {
     const upload = new Upload(body, {
       endpoint: `${SUPABASE_URL}/storage/v1/upload/resumable`,
@@ -128,7 +162,7 @@ async function uploadResumable(
       headers: { authorization: `Bearer ${token}`, "x-upsert": "false" },
       uploadDataDuringCreation: true,
       removeFingerprintOnSuccess: true,
-      metadata: { bucketName: bucket, objectName: path, contentType, cacheControl: "31536000" },
+      metadata: { bucketName: bucket, objectName: path, contentType, cacheControl: bucket === "evidence" ? "0" : "31536000" },
       // Supabase requires exactly 6 MB pieces.
       chunkSize: 6 * 1024 * 1024,
       onProgress: (sent, total) => onProgress?.(total ? sent / total : 0),
@@ -160,12 +194,8 @@ export async function uploadVideo(file: File, onProgress?: (fraction: number) =>
     throw new Error(`Mỗi tài khoản lưu tối đa ${VIDEO_MAX_COUNT} clip. Xoá bớt clip cũ rồi tải lên tiếp nhé.`)
   }
 
-  const { seconds, poster } = await probeVideo(file)
-  if (!Number.isFinite(seconds) || seconds > VIDEO_MAX_SECONDS + 0.5) {
-    throw new Error(`Clip dài tối đa ${VIDEO_MAX_SECONDS} giây.`)
-  }
-
-  const clean = file.type === "video/webm" ? await file.arrayBuffer() : stripVideoLocation(await file.arrayBuffer()).buffer
+  const poster = await probeVideo(file, true)
+  const clean = await uploadBody(file)
   const extension = file.type === "video/webm" ? "webm" : file.type === "video/quicktime" ? "mov" : "mp4"
   const id = crypto.randomUUID()
   const videoPath = `${auth.user.id}/${id}.${extension}`
@@ -176,7 +206,7 @@ export async function uploadVideo(file: File, onProgress?: (fraction: number) =>
     .upload(posterPath, poster, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false })
   if (posterUpload.error) throw new Error("Tải clip lên không thành công, thử lại nhé.")
   try {
-    await uploadResumable("videos", videoPath, new Blob([clean], { type: file.type }), file.type, onProgress)
+    await uploadResumable("videos", videoPath, clean, file.type, onProgress)
   } catch (err) {
     console.error("clip upload failed:", err)
     await supabase.storage.from("works").remove([posterPath])
@@ -202,15 +232,12 @@ export async function uploadEvidenceVideo(file: File, onProgress?: (fraction: nu
   const supabase = supabaseBrowser()
   const { data: auth } = await supabase.auth.getUser()
   if (!auth.user) throw new Error("Cần đăng nhập.")
-  const { seconds } = await probeVideo(file)
-  if (!Number.isFinite(seconds) || seconds > VIDEO_MAX_SECONDS + 0.5) {
-    throw new Error(`Clip dài tối đa ${VIDEO_MAX_SECONDS} giây. Cắt đoạn quan trọng nhất nhé.`)
-  }
-  const clean = file.type === "video/webm" ? await file.arrayBuffer() : stripVideoLocation(await file.arrayBuffer()).buffer
+  await probeVideo(file, false)
+  const clean = await uploadBody(file)
   const extension = file.type === "video/webm" ? "webm" : file.type === "video/quicktime" ? "mov" : "mp4"
   const path = `${auth.user.id}/${crypto.randomUUID()}.${extension}`
   try {
-    await uploadResumable("evidence", path, new Blob([clean], { type: file.type }), file.type, onProgress)
+    await uploadResumable("evidence", path, clean, file.type, onProgress)
   } catch (err) {
     console.error("evidence clip upload failed:", err)
     throw new Error("Tải clip lên không thành công. Kiểm tra mạng rồi thử lại nhé.")

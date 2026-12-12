@@ -17,7 +17,7 @@ import { Txt } from "@/ui/text"
 const open = openLink
 
 export default function Notifications() {
-  const { uid, refreshMe } = useApp()
+  const { uid, refreshUnread } = useApp()
   const notes = useAsync(uid ? () => listNotifications(uid) : null, [uid])
   const [readBefore, setReadBefore] = React.useState<Set<string>>(new Set())
 
@@ -26,8 +26,8 @@ export default function Notifications() {
   React.useEffect(() => {
     if (!uid || !notes.value) return
     setReadBefore(new Set(notes.value.filter((n) => n.readAt).map((n) => n.id)))
-    if (notes.value.some((n) => !n.readAt)) void markNotificationsRead(uid).then(() => refreshMe())
-  }, [uid, notes.value, refreshMe])
+    if (notes.value.some((n) => !n.readAt)) void markNotificationsRead(uid).then(refreshUnread)
+  }, [uid, notes.value, refreshUnread])
 
   if (!uid) return <EmptyState title="Cần đăng nhập" action="Đăng nhập" onAction={() => router.push("/login")} />
 

@@ -30,9 +30,11 @@ export function marketplaceFeed(input: {
   }
   const pool = input.services.flatMap((listing) => {
     const pro = people.get(listing.proId)
+    if (!pro || !listing.active) return []
     const template = getTemplate(listing.templateId)
-    const option = listing.active && featuredOption(listing.templateId, listing.prices, input.studioOpen)
-    if (!pro || !template || !option || !listingLocationOpen(template, pro, input.studioOpen)) return []
+    if (!template || !listingLocationOpen(template, pro, input.studioOpen)) return []
+    const option = featuredOption(listing.templateId, listing.prices, input.studioOpen)
+    if (!option) return []
     const portfolio = works.get(pro.id + "/" + template.id) ?? []
     const tiles = portfolio.length ? portfolio : [null]
     return tiles.map((work) => ({

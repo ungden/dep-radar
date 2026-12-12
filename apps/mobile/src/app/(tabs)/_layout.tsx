@@ -12,14 +12,14 @@ let routedByMode = false
 
 /** The system's own tab bar: Liquid Glass on iOS, Material on Android. */
 export default function CustomerTabs() {
-  const { mode, data, uid } = useApp()
+  const { mode, data, uid, loading, me } = useApp()
   // Appointments where the customer has something to do.
   const toDo = useBadgeCount(uid ? () => countCustomerToDo(uid) : null, uid)
   React.useEffect(() => {
-    if (routedByMode || !data) return
+    if (routedByMode || !data || (uid && (loading || !me.account))) return
     routedByMode = true
     if (mode === "pro") router.replace("/studio")
-  }, [mode, data])
+  }, [mode, data, uid, loading, me.account])
 
   return (
     <NativeTabs {...tabBarProps}>

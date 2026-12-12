@@ -87,7 +87,19 @@ begin
   assert not exists(select 1 from public.wallet_entries where wallet_entries.ref='sepay:'||base::text),'payment also credited to wallet';
 
   perform set_config('request.jwt.claim.sub',customer::text,true);
+  perform public.request_reschedule(booking,at_+interval '3 hours');
+  begin
+    perform public.request_reschedule(booking,at_+interval '4 hours');
+    assert false,'overwrote an unanswered offer';
+  exception when check_violation then null; end;
   perform public.cancel_booking(booking,'Khách cần dời lịch');
+  perform set_config('request.jwt.claim.sub',artist::text,true);
+  begin
+    perform public.respond_reschedule(booking,true);
+    assert false,'accepted stale reschedule after cancellation';
+  exception when check_violation then null; end;
+  assert (select starts_at=at_ from public.bookings where id=booking);
+  perform set_config('request.jwt.claim.sub',customer::text,true);
   assert (public.booking_checkout(booking)->>'refundDue')::boolean;
   perform public.request_booking_cashout(booking,'TEST BANK','0987654321','CHECKOUT TEST');
   perform set_config('request.jwt.claim.sub',admin_id::text,true);
@@ -119,6 +131,90 @@ begin
     perform public.claim_campaign_voucher(promo);
     assert false,'campaign issued more vouchers than the cap';
   exception when check_violation then null; end;
+  -- Exercise the whole cart and the artist side of settlement in the same rollback.
+  declare
+    items jsonb := '[{"template":"nail-removal","variant":"remove","quantity":1},{"template":"nail-gel","variant":"hand","quantity":1}]';
+    line uuid; report uuid; full_value uuid; net int; new_ref text := 'sepay:'||(base+2)::text;
+    late_ref text := 'sepay:'||(base+3)::text;
+  begin
+    perform set_config('request.jwt.claim.sub',customer::text,true);
+    at_ := at_ + interval '1 day';
+    quote := public.cart_quote(artist,items,at_,true,addr);
+    booking := public.create_cart_booking_once(gen_random_uuid(),artist,items,at_,true,addr,'','cash',(quote->>'total')::int,'{}');
+    select id into strict line from public.bookings where parent_booking_id=booking and in_cart;
+    perform set_config('request.jwt.claim.sub',artist::text,true);
+    perform public.confirm_booking(booking);
+    assert (public.booking_checkout(booking)->>'watchQr')::boolean;
+    perform set_config('request.jwt.claim.sub',customer::text,true);
+    insert into public.vouchers(account_id,amount,expires_at,source)
+      values(customer,(quote->>'total')::int + 10000,now()+interval '1 day','admin') returning id into full_value;
+    begin
+      perform public.apply_voucher(line,full_value);
+      assert false,'voucher applied to a child line';
+    exception when check_violation then null; end;
+    perform public.apply_voucher(booking,full_value);
+    assert (select discount=(quote->>'total')::int from public.bookings where id=booking),'discount capped at first service';
+    assert not (public.booking_checkout(booking)->>'canIssue')::boolean,'zero balance offered a QR';
+    perform public.remove_voucher(booking);
+    perform public.apply_voucher(booking,voucher);
+    invoice := public.booking_checkout(booking,'issue')->'invoice';
+    amount := (invoice->>'amount')::int;
+    assert amount=(quote->>'total')::int-20000,'incorrect voucher or cart amount';
+    begin
+      perform public.remove_voucher(booking);
+      assert false,'invoice changed after issue';
+    exception when check_violation then null; end;
+    update partner_private.booking_invoices set expires_at=now()-interval '1 minute' where booking_id=booking;
+    assert not (public.booking_checkout(booking)->'invoice'->>'payable')::boolean;
+    assert public.record_marketplace_transfer(late_ref,invoice->>'memo',amount,null,'{}','1234567890','','')='unmatched';
+    assert exists(select from public.unmatched_transfers t where t.ref=late_ref);
+    assert (select paid_at is null from public.bookings where id=booking);
+    perform public.booking_checkout(booking,'cancel');
+    assert public.booking_checkout(booking)->'invoice'='null'::jsonb;
+    code := public.booking_checkout(booking,'issue')->'invoice'->>'memo';
+    assert code<>invoice->>'memo';
+    assert public.record_marketplace_transfer(new_ref,code,amount,null,'{}','1234567890','','')='credited';
+    assert public.record_marketplace_transfer(new_ref,code,amount,null,'{}','1234567890','','')='duplicate';
+
+    perform set_config('request.jwt.claim.sub',artist::text,true);
+    update public.bookings set starts_at=starts_at+(now()-at_)-interval '2 hours' where id in (booking,line);
+    perform public.start_booking(booking);
+    perform public.complete_booking(booking);
+    assert public.booking_checkout(booking)->>'payoutState'='hold';
+    begin
+      perform public.request_booking_cashout(booking);
+      assert false,'artist withdrew before the hold elapsed';
+    exception when check_violation then null; end;
+    update public.bookings set completed_at=now()-interval '25 hours' where id=booking;
+    delete from public.pro_payout where pro_id=artist;
+    assert public.booking_checkout(booking)->>'payoutState'='bank';
+    insert into public.pro_payout(pro_id,bank_name,account_number,account_holder) values(artist,'TEST BANK','1234567890','TEST ARTIST');
+    insert into public.reports(reporter_id,target_account_id,booking_id,reason) values(customer,artist,line,'quality') returning id into report;
+    assert public.booking_checkout(booking)->>'payoutState'='review';
+    begin
+      perform public.request_booking_cashout(booking);
+      assert false,'artist withdrew despite a dispute on a cart line';
+    exception when check_violation then null; end;
+    update public.reports set status='resolved' where id=report;
+    assert public.booking_checkout(booking)->>'payoutState'='ready';
+    perform public.request_booking_cashout(booking);
+    perform public.request_booking_cashout(booking);
+    assert (public.booking_checkout(booking)->'cashout'->>'amount')::int=amount;
+    perform set_config('request.jwt.claim.sub',admin_id::text,true);
+    update public.reports set status='reviewing' where id=report;
+    begin
+      perform public.admin_booking_money('reserve',booking);
+      assert false,'admin reserved cashout despite an active dispute';
+    exception when check_violation then null; end;
+    update public.reports set status='resolved' where id=report;
+    perform public.admin_booking_money('reserve',booking);
+    perform public.admin_booking_money('sent',booking,jsonb_build_object('reference','CART-'||base::text));
+    select amount_paid+wallet_delta into net
+    from (select c.amount amount_paid from partner_private.booking_cashouts c where c.booking_id=booking and c.state='sent') paid
+    cross join (select sum(w.amount) wallet_delta from public.wallet_entries w where w.booking_id in (booking,line) and w.kind in ('commission','voucher')) entries;
+    assert net=(quote->>'payout')::int,format('artist net mismatch: %s vs %s',net,quote->>'payout');
+    raise notice 'PASS cart total %, QR %, wallet delta %, net %',quote->>'total',amount,net-amount,net;
+  end;
   raise notice 'PASS campaign activation, authority, cap and duplicate redemption';
   raise notice 'PASS assisted booking consent and retry, QR identity and idempotency, cancelled booking refund';
 end $$;

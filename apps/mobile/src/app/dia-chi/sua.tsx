@@ -17,6 +17,12 @@ const LABELS = ["Nhà", "Công ty", "Nhà bố mẹ"]
 
 /** Add or edit one address. Opened from Tôi › Địa chỉ and from step 3 of booking (with the city and district already chosen). */
 export default function EditAddress() {
+  const { uid } = useApp()
+  const { id } = useLocalSearchParams<{ id?: string }>()
+  return <AddressForm key={`${uid}:${id}`} />
+}
+
+function AddressForm() {
   const params = useLocalSearchParams<{ id?: string; city?: string; district?: string }>()
   const app = useApp()
   const insets = useSafeAreaInsets()

@@ -71,7 +71,7 @@ export default function MyBookings() {
   const todoOf = (b: BookingItem): ToDo | null => {
     const job = customerJobActions({ status: b.status, startsAt: new Date(b.startsAt), endsAt: new Date(b.endsAt) }, new Date(now))
     const open = { label: "Xem lịch hẹn", onPress: () => router.push({ pathname: "/bookings/[id]", params: { id: b.id } }) }
-    if (b.rescheduleTo && b.rescheduleBy === "pro" && b.status === "confirmed")
+    if (b.rescheduleTo && b.rescheduleBy === "pro" && (b.status === "pending" || b.status === "confirmed") && Date.parse(b.startsAt) > now)
       return { text: `${b.pro.name} đề nghị đổi sang ${localTime(b.rescheduleTo)} ${formatDateLong(localDate(b.rescheduleTo))}`, button: { ...open, label: "Trả lời" } }
     if (job.confirmDone) return { text: "xác nhận đã làm xong", button: { label: "Xác nhận đã xong", busy: busy === b.id, onPress: () => confirmDone(b) } }
     if (b.delivery?.deliveredAt && !b.delivery.acceptedAt) return { text: "xem file và xác nhận đã nhận", button: { ...open, label: "Xem file" } }

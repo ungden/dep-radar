@@ -76,8 +76,8 @@ export function addDays(iso: string, days: number) {
 }
 
 /** Today in Vietnam, whatever the server's clock is set to. */
-export function todayISO() {
-  return localDate(new Date().toISOString())
+export function todayISO(now = Date.now()) {
+  return localDate(new Date(now).toISOString())
 }
 
 /** The civil date in Vietnam of an instant. */
@@ -131,8 +131,8 @@ export function uid(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
 }
 
-export function timeAgo(isoDateTime: string) {
-  const diff = Date.now() - new Date(isoDateTime).getTime()
+export function timeAgo(isoDateTime: string, now = Date.now()) {
+  const diff = now - new Date(isoDateTime).getTime()
   const min = Math.round(diff / 60000)
   if (min < 1) return "vừa xong"
   if (min < 60) return `${min} phút trước`

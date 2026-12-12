@@ -3,7 +3,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router"
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet"
 import { Alert, Linking, Platform, ScrollView, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { BLIND_NOTE, POLICY, bookingChatOpen, customerJobActions, isSpa, rebookCart, reviewWindow, spaDirectionsLink, travelDistanceKm, verticalOf } from "@/shared"
+import { SAVED_REVIEW_NOTICE, POLICY, paymentView, type PaymentState, bookingActions, bookingChatOpen, proDisputeUntil, customerJobActions, isSpa, rebookCart, reviewWindow, spaDirectionsLink, travelDistanceKm, verticalOf } from "@/shared"
 import {
   acceptDelivery,
   cancelBooking,
@@ -86,18 +86,16 @@ export default function BookingDetail() {
   const insets = useSafeAreaInsets()
   const booking = useAsync(app.uid ? () => getBooking(id, app.uid!) : null, [id, app.uid])
   const reasonSheet = useSheet()
+  const [payment, setPayment] = React.useState<PaymentState | null>(null)
   const [reasonFor, setReasonFor] = React.useState<"cancel" | "decline" | "noshow" | "dispute" | "absent" | "proDispute">("cancel")
   const [reason, setReason] = React.useState("")
   const [busy, setBusy] = React.useState<string | null>(null)
   const toast = useToast(140)
   const bv = booking.value
   const customerView = Boolean(bv && app.uid && bv.customer.id === app.uid && bv.pro.id !== app.uid)
-  // Ticks while the confirmation countdown is on screen, or while a customer's
-  // buttons for finishing the job may appear by the clock.
-  const startsSoon = Boolean(bv && Date.parse(bv.startsAt) - Date.now() < 3_600_000)
-  // Ticks near the start for both sides: the customer's actions and the
-  // freelancer's "Hoàn thành" both open at the start time.
-  const now = useNow(bv?.status === "pending" || (startsSoon && (bv?.status === "confirmed" || bv?.status === "in_progress")))
+  // Slow ticks outside the live countdown still unlock departure and expire disputes.
+  const countdown = bv?.status === "pending" || (bv && bookingChatOpen(bv.status) && Date.parse(bv.startsAt) - Date.now() < 3_600_000)
+  const now = useNow(Boolean(bv && (countdown || bookingChatOpen(bv.status) || bv.status === "no_show" || proDisputeUntil(bv))), countdown ? 1000 : 30_000)
   const noShowOpen = Boolean(customerView && bv?.status === "no_show" && bv.cancelledAt && now <= Date.parse(bv.cancelledAt) + 24 * 3_600_000)
   const disputed = useAsync(noShowOpen && bv && app.uid ? () => hasDisputedNoShow(bv.id, app.uid!) : null, [noShowOpen, bv?.id, app.uid])
   // A freelancer who owes the last job's fee cannot accept this one (confirm_booking refuses).
@@ -134,6 +132,7 @@ export default function BookingDetail() {
   if (booking.error) return <View style={{ padding: gutter }}><ErrorNote text={booking.error} onRetry={() => void booking.reload()} /></View>
   if (!b) return <EmptyState title="Không tìm thấy lịch hẹn" />
 
+  const { online, waiting, unverified, amount } = paymentView(b, payment)
   const iAmPro = b.pro.id === app.uid
   const kmAway = iAmPro && b.atHome && app.myPro ? travelDistanceKm(app.myPro.city, app.myPro.district, b.city, b.district) : null
   const run = async (key: string, task: () => Promise<Result<unknown>>, done: string) => {
@@ -169,7 +168,9 @@ export default function BookingDetail() {
   const confirmLeft = Date.parse(b.confirmBy) - now
   const hoursToStart = (Date.parse(b.startsAt) - now) / 3_600_000
   // A partner answers a booking still waiting with "Từ chối", above.
-  const canCancel = b.status === "confirmed" || (b.status === "pending" && !iAmPro)
+  const timing = bookingActions(b.status, Date.parse(b.startsAt), now)
+  const canCancel = timing.canCancel && (!iAmPro || b.status !== "pending")
+  const disputeUntil = proDisputeUntil(b)
   const canMarkAbsent = iAmPro && (b.status === "confirmed" || b.status === "in_progress") && now >= Date.parse(b.startsAt) + 15 * 60_000
   const active = bookingChatOpen(b.status)
   // Each side's number only while the job is live (data/bookings.ts reads it that way too).
@@ -179,10 +180,10 @@ export default function BookingDetail() {
   const who = providerIsSpa ? "spa" : "Artist"
   const phoneNote =
     b.status === "pending" ? (iAmPro ? "Số điện thoại hiện khi bạn nhận lịch" : `Số điện thoại hiện khi ${who} nhận lịch`) : active ? "Chưa có số" : "Lịch hẹn đã kết thúc"
-  const job = customerJobActions({ status: b.status, startsAt: new Date(b.startsAt), endsAt: new Date(b.endsAt) }, new Date(now))
+  const job = customerJobActions({ status: b.status, startsAt: new Date(b.startsAt), endsAt: new Date(b.endsAt), startedAt: b.startedAt, firstLineMinutes: b.lines?.[0]?.durationMin }, new Date(now))
   const at = (d: Date | string) => `${localTime(d)} ${formatDateLong(localDate(d))}`
   const review = reviewWindow(b.completedAt, new Date(now))
-  const voucherOpen = !iAmPro && ["pending", "confirmed"].includes(b.status) && Date.parse(b.startsAt) > now
+  const voucherOpen = !iAmPro && !online && !waiting && !b.paidAt && ["pending", "confirmed"].includes(b.status) && Date.parse(b.startsAt) > now
   const confirmDone = () =>
     Alert.alert("Xác nhận đã xong?", `Lịch hẹn với ${b.pro.name} sẽ chuyển sang hoàn thành, và bạn đánh giá được trong 14 ngày.`, [
       { text: "Chưa", style: "cancel" },
@@ -209,13 +210,13 @@ export default function BookingDetail() {
   }
   const sheet = SHEET[reasonFor]
   // The partner's next step stays at the bottom of the screen.
-  const canStart = iAmPro && b.status === "confirmed" && hoursToStart <= 0.25
+  const canStart = iAmPro && timing.canStart
   const canDepart = iAmPro && b.status === "confirmed" && b.atHome && !b.departedAt && hoursToStart <= 3
   const canComplete = iAmPro && b.status === "in_progress"
   const fixedAction = canComplete
-    ? { label: "Hoàn thành", key: "complete", disabled: Date.parse(b.startsAt) > now, task: () => completeBooking(b.id), done: "Đã hoàn thành" }
+    ? { label: "Hoàn thành", key: "complete", disabled: !timing.canComplete, task: () => completeBooking(b.id), done: "Đã hoàn thành" }
     : canStart
-      ? { label: "Bắt đầu làm", key: "start", disabled: false, task: () => startBooking(b.id), done: "Đã bắt đầu" }
+      ? { label: "Bắt đầu làm", key: "start", disabled: waiting, task: () => startBooking(b.id), done: "Đã bắt đầu" }
       : canDepart
         ? { label: "Tôi đang đến", key: "departed", disabled: false, task: () => markDeparted(b.id), done: "Đã báo khách bạn đang đến" }
         : null
@@ -282,7 +283,7 @@ export default function BookingDetail() {
                   ? `Bước tiếp: bấm “Tôi đang đến” từ ${unlocks(Date.parse(b.startsAt) - 3 * 3_600_000)}`
                   : `Bước tiếp: bấm “Bắt đầu làm” từ ${unlocks(Date.parse(b.startsAt) - 15 * 60_000)}`,
             }
-          : !iAmPro && job.confirmDone
+          : !iAmPro && job.confirmDone && !waiting
             ? { primary: { label: "Xác nhận đã xong", key: "done", icon: "check", onPress: confirmDone } }
             : !iAmPro && b.delivery?.deliveredAt && !b.delivery.acceptedAt
               ? { primary: { label: "Đã nhận đủ file", key: "files", icon: "check", onPress: () => void run("files", () => acceptDelivery(b.id), "Đã xác nhận nhận file") } }
@@ -384,26 +385,29 @@ export default function BookingDetail() {
         {b.quote.travelFee ? <Line label="Phí di chuyển" value={formatPrice(b.quote.travelFee)} /> : null}
         {b.quote.urgentFee ? <Line label="Phí gấp" value={formatPrice(b.quote.urgentFee)} /> : null}
         {b.discount > 0 ? <Line label="Voucher 360đẹp" value={`−${formatPrice(b.discount)}`} /> : null}
-        {iAmPro ? (
+        {!timing.active && b.status !== "completed" ? (
+          <Line label="Giá trị lịch ban đầu" value={formatPrice(b.quote.total)} strong />
+        ) : iAmPro ? (
           // In plain words: what the customer hands over, what goes back to 360đẹp, what stays.
           <View style={{ gap: 2, marginTop: 6, paddingTop: 8, borderTopWidth: hairline, borderTopColor: colors.line }}>
-            {b.paymentMethod === "cash" ? (
+            {!online ? (
               <>
-                <Line label="Khách đưa bạn" value={formatPrice(Math.max(0, b.quote.total - b.discount))} />
+                <Line label={unverified ? "Tổng sau giảm giá" : waiting ? "Chờ xác nhận QR" : b.paidAt ? "Đã nhận trực tiếp" : "Khách đưa bạn"} value={formatPrice(amount)} />
                 <Line label="Bạn chuyển lại 360đẹp" value={formatPrice(b.quote.commission)} />
                 {b.discount > 0 ? <Line label="360đẹp bù voucher vào ví" value={`+${formatPrice(b.discount)}`} /> : null}
               </>
             ) : (
               <>
-                <Line label="Khách đã trả qua 360đẹp" value={formatPrice(b.quote.total)} />
-                <Line label={`Phí 360đẹp (${Math.round(b.quote.commissionRate * 100)}%)`} value={`−${formatPrice(b.quote.commission)}`} />
+                <Line label="Khách đã trả qua 360đẹp" value={formatPrice(amount)} />
+                {b.discount > 0 ? <Line label="Bù voucher vào ví" value={`+${formatPrice(b.discount)}`} /> : null}
+                <Line label={`Phí trừ vào ví (${Math.round(b.quote.commissionRate * 100)}%)`} value={`−${formatPrice(b.quote.commission)}`} />
               </>
             )}
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 6 }}>
               <Txt w={700}>Bạn giữ</Txt>
               <Txt v="lead" w={800} tabular color={colors.accentDark}>{formatPrice(b.quote.payout)}</Txt>
             </View>
-            {b.paymentMethod === "cash" ? (
+            {!online && !waiting && !unverified && !b.paidAt ? (
               <Txt v="meta" color={colors.muted}>
                 Khách trả bạn sau khi làm xong. Phí 360đẹp là {Math.round(b.quote.commissionRate * 100)}% giá dịch vụ, trừ vào ví khi bạn bấm Hoàn thành.
               </Txt>
@@ -411,14 +415,14 @@ export default function BookingDetail() {
           </View>
         ) : (
           <Line
-            label={b.paymentMethod === "cash" ? `Bạn trả ${who} sau khi làm xong` : "Bạn đã trả qua 360đẹp"}
-            value={formatPrice(b.paymentMethod === "cash" ? Math.max(0, b.quote.total - b.discount) : b.quote.total)}
+            label={unverified ? "Tổng sau giảm giá" : waiting ? "Chờ xác nhận QR" : online ? "Bạn đã trả qua 360đẹp" : b.paidAt ? "Đã trả trực tiếp" : `Bạn trả ${who} sau khi làm xong`}
+            value={formatPrice(amount)}
             strong
           />
         )}
       </Card>
 
-      <BookingPayment key={b.id} id={b.id} customer={!iAmPro} status={b.status} paid={Boolean(b.paidAt)} />
+      {b.status !== "pending" && <BookingPayment key={`${b.id}:${b.status}:${Boolean(b.paidAt)}`} id={b.id} customer={!iAmPro} onChange={setPayment} />}
       {voucherOpen && app.uid ? <VoucherCard booking={b} uid={app.uid} onChanged={() => void booking.reload()} /> : null}
 
       <Card>
@@ -434,8 +438,9 @@ export default function BookingDetail() {
         {!iAmPro && job.reportNoShow ? <Button label="Artist không đến" variant="danger" full onPress={() => openSheet("noshow")} /> : null}
         {active && Date.parse(b.startsAt) <= now ? (
           <Txt v="meta" color={colors.muted} center>
-            Nếu không ai bấm hoàn thành, lịch tự hoàn thành lúc {at(job.autoCompleteAt)}
-            {!iAmPro ? ". Artist không đến thì báo trước lúc đó." : "."}
+            {job.autoCompleteAt
+              ? `Lịch có thể tự hoàn thành từ ${at(job.autoCompleteAt)} nếu không có báo cáo đang xử lý.`
+              : iAmPro ? "Bấm Bắt đầu làm khi đã tới nơi." : "Chỉ xác nhận sau khi đã làm xong. Nếu người làm không tới, hãy báo trong lịch hẹn."}
           </Txt>
         ) : null}
         {noShowOpen && disputed.value === false ? (
@@ -464,7 +469,7 @@ export default function BookingDetail() {
           <Button label="Tôi đang đến" variant="secondary" full busy={busy === "departed"} onPress={() => void run("departed", () => markDeparted(b.id), "Đã báo khách bạn đang đến")} />
         ) : null}
         {/* A new time the other side proposed (20260918040300); the answer re-checks the slot. */}
-        {b.rescheduleTo && active && b.rescheduleBy && b.rescheduleBy !== (iAmPro ? "pro" : "customer") ? (
+        {b.rescheduleTo && timing.canCancel && b.rescheduleBy && b.rescheduleBy !== (iAmPro ? "pro" : "customer") ? (
           <Card style={{ backgroundColor: colors.warningSoft, gap: 8 }}>
             <Txt w={700} color={colors.warning}>
               {iAmPro ? b.customer.name : b.pro.name} đề nghị đổi sang {at(b.rescheduleTo)}
@@ -484,16 +489,16 @@ export default function BookingDetail() {
           <Txt v="meta" color={colors.success} center>
             {b.paymentMethod === "online" ? "Hệ thống đã nhận QR" : `${iAmPro ? "Bạn" : b.pro.name} đã xác nhận nhận tiền`} lúc {at(b.paidAt)}.
           </Txt>
-        ) : iAmPro && (b.status === "in_progress" || b.status === "completed") ? (
+        ) : iAmPro && !online && !waiting && !unverified && (b.status === "in_progress" || b.status === "completed") ? (
           <Button label="Đã nhận tiền" icon="check" variant="secondary" full busy={busy === "paid"} onPress={() => void run("paid", () => confirmPaymentReceived(b.id), "Đã lưu xác nhận nhận tiền")} />
         ) : null}
-        {iAmPro && b.status === "cancelled" && b.cancelReason === "Artist không đến" && b.cancelledAt && now <= Date.parse(b.cancelledAt) + 24 * 3_600_000 ? (
+        {iAmPro && disputeUntil !== null && now <= disputeUntil ? (
           <Card style={{ backgroundColor: colors.warningSoft, gap: 6 }}>
             <Txt w={700} color={colors.warning}>
               Khách báo bạn không đến
             </Txt>
             <Txt v="meta" color={colors.warning}>
-              Nếu bạn đã tới, khiếu nại trước {at(new Date(Date.parse(b.cancelledAt) + 24 * 3_600_000))}.
+              Nếu bạn đã tới, khiếu nại trước {at(new Date(disputeUntil))}.
             </Txt>
             <Button label="Khiếu nại" size="sm" variant="secondary" onPress={() => openSheet("proDispute")} />
           </Card>
@@ -509,7 +514,7 @@ export default function BookingDetail() {
                 <Button label="Sửa đánh giá" icon="edit" variant="secondary" full onPress={() => router.push({ pathname: "/danh-gia/[bookingId]", params: { bookingId: b.id } })} />
               ) : null}
               <Txt v="meta" color={colors.muted} center>
-                {b.reviewed ? BLIND_NOTE : `Còn ${review.daysLeft} ngày để đánh giá.`}
+                {b.reviewed ? SAVED_REVIEW_NOTICE : `Còn ${review.daysLeft} ngày để đánh giá.`}
               </Txt>
             </>
           ) : b.reviewed ? (
@@ -524,37 +529,39 @@ export default function BookingDetail() {
         ) : null}
         {iAmPro && b.status === "completed" && b.delivery && !b.delivery.acceptedAt ? <DeliverCard booking={b} onDone={() => void booking.reload()} /> : null}
         {iAmPro && b.status === "completed" ? <CustomerReviewCard booking={b} now={now} onDone={() => void booking.reload()} /> : null}
-        {b.rescheduleTo && b.rescheduleBy === "pro" && iAmPro && b.status === "confirmed" ? (
+        {b.rescheduleTo && b.rescheduleBy === "pro" && iAmPro && timing.canCancel ? (
           <Txt v="meta" color={colors.muted} center>
             Đã đề nghị đổi sang {at(b.rescheduleTo)}, chờ {b.customer.name} trả lời.
           </Txt>
         ) : null}
         {iAmPro && (b.status === "confirmed" || b.status === "in_progress") ? (
           <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 20 }}>
-            {b.status === "confirmed" && hoursToStart > 0 && !b.lines && !(b.rescheduleTo && b.rescheduleBy === "pro") ? (
+            {timing.canCancel && !b.lines && !b.rescheduleTo ? (
               <RescheduleButton onSend={(date, time) => run("reschedule", () => requestReschedule(b.id, date, time), "Đã gửi đề nghị đổi giờ")} />
             ) : null}
             {canMarkAbsent ? <ActionRow label="Khách vắng mặt" danger onPress={() => openSheet("absent")} /> : null}
             {canCancel ? <ActionRow label="Huỷ lịch đã nhận" danger last onPress={() => openSheet("cancel")} /> : null}
           </View>
-        ) : !iAmPro && (canCancel || (b.status === "confirmed" && hoursToStart > 0 && !b.lines)) ? (
+        ) : !iAmPro && canCancel ? (
           <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 20 }}>
-            {b.status === "confirmed" && hoursToStart > 0 && !b.lines && !(b.rescheduleTo && b.rescheduleBy === "customer") ? (
+            {timing.canCancel && !b.lines && !b.rescheduleTo ? (
               <RescheduleButton other={b.pro.name} onSend={(date, time) => run("reschedule", () => requestReschedule(b.id, date, time), "Đã gửi đề nghị đổi giờ")} />
             ) : null}
             {canCancel ? <ActionRow label="Huỷ lịch" danger last onPress={() => openSheet("cancel")} /> : null}
           </View>
         ) : null}
-        {b.rescheduleTo && b.rescheduleBy === "customer" && !iAmPro && b.status === "confirmed" ? (
+        {b.rescheduleTo && b.rescheduleBy === "customer" && !iAmPro && timing.canCancel ? (
           <Txt v="meta" color={colors.muted} center>
             Đã đề nghị đổi sang {at(b.rescheduleTo)}, chờ {b.pro.name} trả lời.
           </Txt>
         ) : null}
         {canCancel && !iAmPro ? (
           <Txt v="meta" color={colors.muted} center>
-            {hoursToStart >= POLICY.freeCancelHours
-              ? "Huỷ trước giờ hẹn không mất phí."
-              : "Huỷ vẫn không mất phí, nhưng đã sát giờ: báo Artist sớm. Huỷ sát giờ nhiều lần có thể bị hạn chế tài khoản."}
+            {online
+              ? "Nếu huỷ, mở lại chi tiết lịch và chọn Yêu cầu hoàn tiền để gửi thông tin nhận tiền."
+              : hoursToStart >= POLICY.freeCancelHours
+                ? "Huỷ trước giờ hẹn không mất phí."
+                : "Huỷ vẫn không mất phí, nhưng hãy báo sớm cho người làm. Huỷ sát giờ nhiều lần có thể bị hạn chế tài khoản."}
           </Txt>
         ) : null}
       </View>

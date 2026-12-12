@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Link from "next/link"
 import { Flag } from "lucide-react"
@@ -101,6 +103,7 @@ export function ReportsView({ reports, error }: { reports: MyReport[]; error: st
 }
 
 function ReportItem({ report: r, onChanged }: { report: MyReport; onChanged: () => void }) {
+  const now = useNow()
   const [adding, setAdding] = React.useState(false)
   const open = r.status === "open" || r.status === "reviewing"
   const status = STATUS[r.status]
@@ -111,7 +114,7 @@ function ReportItem({ report: r, onChanged }: { report: MyReport; onChanged: () 
         <span className="text-body font-semibold">{r.reason}</span>
       </div>
       <p className="mt-0.5 text-label text-muted">
-        Gửi {timeAgo(r.createdAt)}
+        Gửi {timeAgo(r.createdAt, now)}
         {r.bookingId && (
           <>
             {" · "}

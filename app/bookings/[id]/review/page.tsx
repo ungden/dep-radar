@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import { moveRadio } from "@/lib/radio-navigation"
 import Image from "next/image"
@@ -9,7 +11,7 @@ import { FollowButton } from "@/components/follow-button"
 import { RequireSession } from "@/components/require-session"
 import { Avatar, BottomBar, Button, ButtonLink, Card, EmptyState, PageHeader, inputClass } from "@/components/ui"
 import { actions, useAct } from "@/lib/client-actions"
-import { BLIND_NOTE, reviewWindow } from "@/lib/connection"
+import { CUSTOMER_REVIEW_NOTICE, SAVED_REVIEW_NOTICE, reviewWindow } from "@/lib/connection"
 import { proView, useApp } from "@/lib/store"
 import { uploadImage } from "@/lib/uploads"
 import { REVIEW_ISSUE_TAGS, reviewTagsFor } from "@/lib/trust"
@@ -27,8 +29,7 @@ export default function ReviewPage() {
 }
 
 /**
- * The customer's review. Blind until the freelancer has reviewed them too (or
- * 14 days pass), and theirs to change until then; after that it is a record.
+ * Historical unpublished reviews can still be edited. New submissions publish immediately.
  */
 function ReviewForm() {
   const act = useAct()
@@ -43,6 +44,7 @@ function ReviewForm() {
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   // Just sent: say what happens next instead of showing the form again.
+  const now = useNow()
   const [sent, setSent] = React.useState(false)
 
   if (!booking || booking.status !== "completed") {
@@ -57,7 +59,7 @@ function ReviewForm() {
       />
     )
   }
-  const period = reviewWindow(booking.completedAt, new Date())
+  const period = reviewWindow(booking.completedAt, new Date(now))
   if (!period.open) {
     return (
       <EmptyState
@@ -71,7 +73,7 @@ function ReviewForm() {
     return (
       <EmptyState
         title="Đã lưu đánh giá"
-        text={BLIND_NOTE}
+        text={SAVED_REVIEW_NOTICE}
         action={
           <div className="flex flex-col items-center gap-3">
             {/* Saving the partner for next time ("Lưu thợ"), right when the experience is fresh. */}
@@ -216,11 +218,8 @@ function ReviewForm() {
       </div>
 
       <div className="space-y-1.5 text-label text-muted">
-        <p>Đánh giá hiện công khai thì không sửa được nữa.</p>
-        <p>
-          Bạn sửa được tới khi đánh giá hiện (còn {period.daysLeft} ngày). Đánh giá được gắn nhãn “Đã đặt qua 360dep”; người làm không thể xoá, chỉ
-          trả lời công khai một lần.
-        </p>
+        <p>{CUSTOMER_REVIEW_NOTICE}</p>
+        <p>Còn {period.daysLeft} ngày để gửi. Người làm được trả lời công khai một lần.</p>
       </div>
       {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-body text-danger">{error}</p>}
 

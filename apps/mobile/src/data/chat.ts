@@ -1,5 +1,5 @@
 import * as Crypto from "expo-crypto"
-import { LOCATION_PREVIEW, isLocationBody, type ChatStatus } from "@/shared"
+import { inboxPreview, inboxQuery, messagePage, readPages, signChatImages, type ChatPage, type ChatCursor, type ChatStatus } from "@/shared"
 import { imageUrl } from "./links"
 import { one, rpc, supabase, type Row } from "./supabase"
 
@@ -34,26 +34,17 @@ export interface ChatMessage {
   createdAt: string
 }
 
-const THREADS = `
-  id, customer_id, pro_id, booking_id, customer_name, last_message_at,
-  pro:pros!threads_pro_id_fkey (slug, display_name, avatar_path),
-  messages (id, sender_id, body, image_paths, read_at, created_at)
-`
-
 const asChatStatus = (v: unknown): ChatStatus | null => (v === "waiting" || v === "open" || v === "closed" ? v : null)
 
 export async function listThreads(uid: string): Promise<ThreadSummary[]> {
   // chat_status is a computed field (20260926100000_match_then_chat.sql): PostgREST returns it only when named.
-  const read = (columns: string) => supabase.from("threads").select(columns).order("last_message_at", { ascending: false })
-  let { data, error } = await read(`${THREADS}, chat_status`)
-  if (error) ({ data, error } = await read(THREADS))
+  let { data, error } = await readPages(() => inboxQuery(supabase.from("threads"), uid), ["-last_message_at", "id"])
+  if (error?.code === "42703") ({ data, error } = await readPages(() => inboxQuery(supabase.from("threads"), uid, false), ["-last_message_at", "id"]))
   if (error) throw new Error("Không tải được tin nhắn.")
   return ((data ?? []) as Row[])
     .map((t) => {
       const iAmPro = t.pro_id === uid
       const pro = one(t.pro)
-      const messages = [...((t.messages ?? []) as Row[])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
-      const last = messages.at(-1)
       return {
         id: t.id,
         otherName: String((iAmPro ? t.customer_name : pro.display_name) || "Người dùng"),
@@ -61,13 +52,9 @@ export async function listThreads(uid: string): Promise<ThreadSummary[]> {
         otherIsArtist: !iAmPro,
         proSlug: String(pro.slug ?? ""),
         bookingId: t.booking_id ?? null,
-        lastMessage: last
-          ? isLocationBody(String(last.body ?? ""))
-            ? LOCATION_PREVIEW
-            : String(last.body || "") || ((last.image_paths ?? []).length ? "Đã gửi ảnh" : "")
-          : "",
+        lastMessage: inboxPreview(t.latest),
         lastMessageAt: t.last_message_at,
-        unread: messages.filter((m) => m.sender_id !== uid && !m.read_at).length,
+        unread: t.unread?.[0]?.count ?? 0,
         iAmPro,
         otherId: String(iAmPro ? t.customer_id : t.pro_id),
         chatStatus: asChatStatus(t.chat_status),
@@ -127,29 +114,19 @@ export async function threadHeader(threadId: string, uid: string): Promise<Threa
 }
 
 async function sign(paths: string[]): Promise<Map<string, string>> {
-  if (!paths.length) return new Map()
-  // Chat media is private. The user's own session signs it: storage lets the
-  // two people in a thread read its photos ("thread parties read chat media").
-  const { data } = await supabase.storage.from("chat").createSignedUrls(paths, 60 * 60)
-  return new Map((data ?? []).filter((d) => d.signedUrl).map((d) => [d.path ?? "", d.signedUrl as string]))
+  // The user's own session signs the private photos of both parties.
+  return signChatImages(paths, (batch) => supabase.storage.from("chat").createSignedUrls(batch, 60 * 60))
 }
 
-const privatePaths = (m: Row) => ((m.image_paths ?? []) as string[]).filter((p) => !p.startsWith("http"))
-
-export async function listMessages(threadId: string, uid: string): Promise<ChatMessage[]> {
-  // lat/lng come with 20261015100000_chat_location.sql.
-  const read = (columns: string) => supabase.from("messages").select(columns).eq("thread_id", threadId).order("created_at")
-  let { data, error } = await read("id, sender_id, body, image_paths, created_at, lat, lng")
-  if (error) ({ data, error } = await read("id, sender_id, body, image_paths, created_at"))
-  if (error) throw new Error("Không tải được tin nhắn.")
-  const rows = (data ?? []) as Row[]
-  const urls = await sign(rows.flatMap(privatePaths)).catch(() => new Map<string, string>())
-  return rows.map((m) => toMessage(m, uid, urls))
+export async function listMessages(threadId: string, uid: string, before?: ChatCursor): Promise<ChatPage<ChatMessage>> {
+  const { messages: rows, hasOlder } = await messagePage((columns) => supabase.from("messages").select(columns).eq("thread_id", threadId), before)
+  const urls = await sign(rows.flatMap((m) => m.image_paths))
+  return { messages: rows.map((m) => toMessage(m, uid, urls)), hasOlder }
 }
 
 /** A message pushed by Realtime, with its photos signed. */
 export async function messageFromRow(m: Row, uid: string): Promise<ChatMessage> {
-  const urls = await sign(privatePaths(m)).catch(() => new Map<string, string>())
+  const urls = await sign(m.image_paths ?? [])
   return toMessage(m, uid, urls)
 }
 
@@ -179,7 +156,7 @@ export async function uploadChatPhoto(uid: string, jpegUri: string): Promise<str
   const body = await (await fetch(jpegUri)).arrayBuffer()
   if (body.byteLength > CHAT_MAX_BYTES) throw new Error("Ảnh quá lớn (tối đa 5 MB).")
   const path = `${uid}/${Crypto.randomUUID()}.jpg`
-  const { error } = await supabase.storage.from("chat").upload(path, body, { contentType: "image/jpeg", upsert: false })
+  const { error } = await supabase.storage.from("chat").upload(path, body, { contentType: "image/jpeg", cacheControl: "0", upsert: false })
   if (error) throw new Error("Tải ảnh lên không thành công, thử lại nhé.")
   return path
 }
@@ -209,7 +186,8 @@ export async function customerHistory(threadId: string): Promise<{ withMe: numbe
   return row ? { withMe: row.with_me, overall: row.overall } : null
 }
 
-export const markThreadRead = (threadId: string) => rpc("mark_thread_read", { p_thread: threadId })
+export const markThreadRead = (threadId: string, messageId: string) =>
+  rpc("mark_thread_read_through", { p_thread: threadId, p_message: messageId })
 
 /**
  * The conversation of a booking the freelancer accepted (confirmed or in
@@ -220,8 +198,9 @@ export const openThread = (proUuid: string, bookingId: string | null) =>
   rpc<string>("open_thread", { p_pro: proUuid, p_booking: bookingId ?? undefined })
 
 /** Ids of the caller's threads (row level security limits the read), for a filtered Realtime listener. */
-export async function myThreadIds(): Promise<string[]> {
-  const { data } = await supabase.from("threads").select("id").limit(500)
+export async function myThreadIds(uid: string): Promise<string[]> {
+  const { data } = await readPages(() => supabase.from("threads").select("id")
+    .or(`customer_id.eq.${uid},pro_id.eq.${uid}`), ["id"])
   return ((data ?? []) as Row[]).map((t) => String(t.id))
 }
 

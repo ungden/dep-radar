@@ -34,8 +34,8 @@ export default function SpaList() {
 
   const listingsOf = React.useCallback(
     (spa: AppPro): ProService[] =>
-      browse.services.filter((s) => s.proId === spa.id && s.active && Object.keys(s.prices).length > 0 && listingLocationOpen(getTemplate(s.templateId), spa, app.studioBookingOpen) && !getTemplate(s.templateId)?.addon),
-    [browse.services, app.studioBookingOpen],
+      (browse.servicesByPro.get(spa.id) ?? []).filter((s) => s.active && Object.keys(s.prices).length > 0 && listingLocationOpen(getTemplate(s.templateId), spa, app.studioBookingOpen) && !getTemplate(s.templateId)?.addon),
+    [browse.servicesByPro, app.studioBookingOpen],
   )
 
   // The services spas here offer, most offered first.

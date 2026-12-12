@@ -1,5 +1,7 @@
 "use client"
 
+import { useNow } from "@/lib/clock"
+
 import * as React from "react"
 import Link from "next/link"
 import { ChevronRight, CircleHelp, Contact, Gift, IdCard, ImagePlus, Navigation, Phone, QrCode, Tags, UserRoundPen, Users } from "lucide-react"
@@ -61,7 +63,7 @@ function Dashboard() {
   const act = useAct()
   const proId = state.session!.proId!
   const pro = proView(state, proId)!
-  const today = todayISO()
+  const today = todayISO(useNow())
   // Jobs this freelancer was booked for, not bookings they made as a customer.
   const mine = state.bookings.filter((b) => b.proId === proId && !b.mine)
   const byTime = (a: { date: string; time: string }, b: { date: string; time: string }) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)

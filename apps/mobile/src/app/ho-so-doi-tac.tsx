@@ -15,9 +15,14 @@ import { Press } from "@/ui/press"
 import { formatPrice } from "@/data/format"
 
 export default function PartnerProfile() {
-  const studioBookingOpen = useApp().studioBookingOpen
+  const { uid } = useApp()
+  // A draft contains the partner's address, rates and review notes.
+  return <PartnerProfileForm key={uid} />
+}
 
+function PartnerProfileForm() {
   const app = useApp()
+  const { studioBookingOpen } = app
   const params = useLocalSearchParams<{ step?: string; kind?: string }>()
   // Opened from Studio to change one thing (prices, hours, area…): only that part, then back.
   const single = params.step !== undefined
@@ -52,19 +57,24 @@ export default function PartnerProfile() {
   const scroller = React.useRef<ScrollView>(null)
   const editOnlyRef = React.useRef(false)
   const cardY = React.useRef<Record<string, number>>({})
-  const load = React.useCallback(async (initial = false) => {
+  const initialized = React.useRef(false)
+  const sequence = React.useRef(0)
+  const load = React.useCallback(async () => {
+    const request = ++sequence.current
     const r = await rpc<PartnerSetup>("partner_setup", {})
+    if (request !== sequence.current) return
     if (!r.ok) { setError(r.error); return }
+    setError(null)
     setSetup(r.data)
-    if (initial && r.data.profile) {
+    if (!initialized.current && r.data.profile) {
       const p = r.data.profile
       setTitle(p.title); setBio(p.bio); setCategories(p.categories); setCity(p.city); setDistrict(p.district)
       setHome(p.home_service); setStudio(p.studio_address ?? ""); setRadiusKm(String(p.max_travel_km)); setEquipment(p.equipment ?? "")
       setKind(p.kind === "spa" ? "spa" : "artist"); setSpaName(p.display_name ?? ""); setBeds(String(p.beds ?? 2)); setAmenities(p.amenities ?? [])
       setHours(r.data.hours.map((h) => ({ weekday: h.weekday, start: timeLabel(h.startMin), end: timeLabel(h.endMin) })))
     }
+    initialized.current = true
   }, [])
-  React.useEffect(() => { if (app.uid) void load(true) }, [app.uid, load])
   useFocusEffect(React.useCallback(() => { if (app.uid) void load() }, [app.uid, load]))
   const mutate = async (fn: string, args: Record<string, unknown>, next?: number): Promise<boolean> => {
     setBusy(true); setError(null)
@@ -89,7 +99,7 @@ export default function PartnerProfile() {
   }
   if (!app.uid) return <View style={{ padding: gutter, gap: 12 }}><Txt>Đăng nhập để tạo hồ sơ đối tác.</Txt><Button label="Đăng nhập" onPress={() => router.push("/login")} /></View>
   if (!app.me.account?.phone) return <View style={{ padding: gutter, gap: 12 }}><Txt>Thêm số điện thoại để khách liên hệ sau khi bạn nhận lịch.</Txt><Button label="Thêm số điện thoại" onPress={() => router.push("/so-dien-thoai")} /></View>
-  if (!setup) return <View style={{ padding: gutter, gap: 12 }}>{error ? <><Txt color={colors.danger}>{error}</Txt><Button label="Thử lại" onPress={() => void load(true)} /></> : <ActivityIndicator />}</View>
+  if (!setup) return <View style={{ padding: gutter, gap: 12 }}>{error ? <><Txt color={colors.danger}>{error}</Txt><Button label="Thử lại" onPress={() => void load()} /></> : <ActivityIndicator />}</View>
   const tpl = editing ? getTemplate(editing) : null
   const spa = kind === "spa"
   // A live profile opened on one step is an edit screen, not the sign-up wizard.

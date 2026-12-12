@@ -4,6 +4,9 @@ export type BankInvoice = {
 }
 export type BookingCheckout = {
   canIssue: boolean; invoice: BankInvoice | null; refundDue: boolean; artistDue: boolean
+  watchQr?: boolean
+  payoutState?: "hold" | "review" | "bank" | "ready" | null
+  payoutAfter?: string | null
   cashout: { kind: "refund" | "artist"; state: "queued" | "processing" | "sent"; amount: number; sentAt: string | null } | null
 }
 

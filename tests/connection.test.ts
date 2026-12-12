@@ -31,6 +31,17 @@ describe("reviewWindow", () => {
 describe("customerJobActions", () => {
   const startsAt = new Date("2026-09-25T09:00:00Z")
   const endsAt = new Date("2026-09-25T10:15:00Z")
+  it("starts the automatic completion clock only after work starts, accounting for delays", () => {
+    expect(customerJobActions({ status: "confirmed", startsAt, endsAt }, now).autoCompleteAt).toBeNull()
+    const job = { status: "in_progress", startsAt, endsAt }
+    expect(customerJobActions({ ...job, startedAt: "2026-09-25T08:50:00Z" }, now).autoCompleteAt?.toISOString()).toBe("2026-09-26T10:15:00.000Z")
+    expect(customerJobActions({ ...job, startedAt: "2026-09-25T09:30:00Z" }, now).autoCompleteAt?.toISOString()).toBe("2026-09-26T10:45:00.000Z")
+  })
+  it("uses the main service deadline for reporting no-shows on a cart", () => {
+    const job = { status: "confirmed", startsAt, endsAt, firstLineMinutes: 30 }
+    expect(customerJobActions(job, new Date("2026-09-26T09:30:00Z")).reportNoShow).toBe(true)
+    expect(customerJobActions(job, new Date("2026-09-26T09:30:01Z")).reportNoShow).toBe(false)
+  })
   it("lets the customer finish from the start, and report a no-show from 15 minutes in", () => {
     expect(customerJobActions({ status: "confirmed", startsAt, endsAt }, new Date("2026-09-25T08:59:00Z")).confirmDone).toBe(false)
     expect(customerJobActions({ status: "confirmed", startsAt, endsAt }, new Date("2026-09-25T09:10:00Z"))).toMatchObject({

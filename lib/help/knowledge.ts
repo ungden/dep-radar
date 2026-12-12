@@ -238,7 +238,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "thanh-toan",
     q: "Trả tiền khi nào, cho ai? Có thanh toán online không?",
-    a: "Bạn trả thẳng cho người làm sau khi xong việc, bằng tiền mặt hoặc chuyển khoản. Người làm có thể mở mã QR ngân hàng của họ trên điện thoại để bạn quét; hãy kiểm tra tên chủ tài khoản trùng với người làm. Không đặt cọc trước. Thanh toán online qua 360đẹp chưa hoạt động. 360đẹp không nhận và không giữ tiền dịch vụ của khách.",
+    a: "Không đặt cọc. Mặc định bạn trả trực tiếp cho người làm sau buổi hẹn bằng tiền mặt hoặc chuyển khoản. Nếu có nút Tạo QR thanh toán trong chi tiết lịch đã xác nhận, bạn có thể chọn trả qua 360đẹp. Chỉ dùng mã do chính bạn tạo trong lịch đó. Nếu đã chuyển, bấm Kiểm tra giao dịch và đừng trả thêm. Nếu chưa thấy xác nhận, giữ biên lai và liên hệ hỗ trợ.",
     keywords: ["thanh toan", "tra tien", "online", "chuyen khoan", "tien mat"],
   },
   {
@@ -262,7 +262,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "thanh-toan",
     q: "Người làm yêu cầu đặt cọc hoặc chuyển khoản trước?",
-    a: `Đừng chuyển. Trên 360đẹp không có đặt cọc; mọi lịch đều trả sau khi làm. Yêu cầu cọc, chuyển trước hay giao dịch ngoài app là vi phạm quy chế và là dấu hiệu lừa đảo. Hãy ${REPORT_HOW} (hoặc trong cuộc trò chuyện) và chặn người đó nếu cần.`,
+    a: `Đừng chuyển tiền trước cho người làm, kể cả qua mã QR gửi trong tin nhắn. 360đẹp không yêu cầu đặt cọc. Yêu cầu cọc, chuyển trước hay giao dịch ngoài app là vi phạm quy chế và là dấu hiệu lừa đảo. Hãy ${REPORT_HOW} (hoặc trong cuộc trò chuyện) và chặn người đó nếu cần.`,
     keywords: ["dat coc", "chuyen truoc", "coc"],
   },
   {
@@ -278,7 +278,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "thanh-toan",
     q: "360đẹp có hoàn tiền không?",
-    a: `360đẹp không giữ tiền dịch vụ của bạn (bạn trả thẳng người làm sau khi làm), nên không có hoàn tiền qua hệ thống. Đây cũng là lý do bạn chỉ trả khi đã được làm. Nếu có tranh chấp về số tiền đã trả hay chất lượng, hãy ${REPORT_HOW}: 360đẹp sẽ xem lịch hẹn, tin nhắn, liên hệ hai bên và xử lý vi phạm theo quy chế.`,
+    a: `Nếu bạn trả trực tiếp cho người làm thì không có hoàn tiền qua hệ thống. Nếu đã thanh toán qua QR của 360đẹp và lịch bị huỷ, mở chi tiết lịch, chọn “Yêu cầu hoàn tiền” khi có và điền tài khoản nhận. Nếu chưa thấy giao dịch, giữ biên lai và liên hệ hỗ trợ. Nếu có tranh chấp về số tiền đã trả hay chất lượng, hãy ${REPORT_HOW}: 360đẹp sẽ xem lịch hẹn, tin nhắn, liên hệ hai bên và xử lý vi phạm theo quy chế.`,
     keywords: ["hoan tien", "tra lai tien", "refund", "boi thuong"],
   },
   {
@@ -304,7 +304,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "huy-doi",
     q: "Tôi huỷ lịch được không? Có mất phí không?",
-    a: `Bạn huỷ được lịch đang chờ hoặc đã xác nhận, miễn là trước giờ hẹn. Hiện không thu phí huỷ trong mọi trường hợp (thanh toán là trả sau, chưa có tiền nào để trừ). Dù vậy, hãy huỷ sớm nhất có thể: người làm đã giữ giờ và có thể đã lên đường. Tài khoản huỷ sát giờ nhiều lần có thể bị hạn chế theo quy chế. Từ giờ hẹn trở đi không huỷ được nữa.`,
+    a: `Bạn huỷ được lịch đang chờ hoặc đã xác nhận, miễn là trước giờ hẹn. Lịch trả trực tiếp không mất phí huỷ. Nếu đã chuyển qua QR của 360đẹp, kiểm tra mục thanh toán trong chi tiết lịch sau khi huỷ. Dù vậy, hãy huỷ sớm nhất có thể: người làm đã giữ giờ và có thể đã lên đường. Tài khoản huỷ sát giờ nhiều lần có thể bị hạn chế theo quy chế. Từ giờ hẹn trở đi không huỷ được nữa.`,
     keywords: ["huy lich", "huy", "phi huy", "huy muon"],
   },
   {
@@ -380,7 +380,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "vang-mat",
     q: "Người làm không đến, không liên lạc được?",
-    a: `Từ ${NO_SHOW_AFTER_MIN} phút sau giờ hẹn đến ${AUTO_COMPLETE_HOURS} giờ sau giờ kết thúc, nếu người làm chưa bấm "Bắt đầu", bạn bấm "Người làm không đến" trong chi tiết lịch. Lịch được huỷ (ghi lỗi về người làm), bạn không mất gì, 360đẹp và người làm được báo. Người làm không đến nhiều lần sẽ bị xem xét tạm khoá. Vì bạn chưa trả tiền nên không có khoản bồi thường bằng tiền.`,
+    a: `Từ ${NO_SHOW_AFTER_MIN} phút sau giờ hẹn đến ${AUTO_COMPLETE_HOURS} giờ sau giờ kết thúc, nếu người làm chưa bấm "Bắt đầu", bạn bấm "Người làm không đến" trong chi tiết lịch. Lịch được huỷ (ghi lỗi về người làm), bạn không mất gì, 360đẹp và người làm được báo. Người làm không đến nhiều lần sẽ bị xem xét tạm khoá. Nếu đã thanh toán qua QR của 360đẹp, kiểm tra mục thanh toán trong chi tiết lịch sau khi huỷ.`,
     keywords: ["khong den", "bung", "boom", "khong lien lac duoc", "mat tich"],
   },
   {
@@ -406,7 +406,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "hoan-thanh",
     q: "“Xác nhận đã xong” để làm gì? Tôi không bấm thì sao?",
-    a: `Bấm khi buổi làm đã thực sự xong; thao tác này không hoàn tác được và sẽ đóng tin nhắn, mở phần đánh giá. Người làm cũng có thể bấm hoàn thành. Nếu không ai bấm, lịch tự hoàn thành ${AUTO_COMPLETE_HOURS} giờ sau giờ kết thúc. Nếu buổi làm không diễn ra hoặc có vấn đề, hãy báo cáo trước khi lịch tự hoàn thành.`,
+    a: `Bấm khi buổi làm đã thực sự xong; thao tác này không hoàn tác được và sẽ đóng tin nhắn, mở phần đánh giá. Người làm cũng có thể bấm hoàn thành. Chỉ lịch đã bấm Bắt đầu và không có báo cáo đang xử lý mới có thể tự hoàn thành, sớm nhất ${AUTO_COMPLETE_HOURS} giờ sau khi hết thời lượng buổi làm. Nếu buổi làm không diễn ra hoặc có vấn đề, hãy báo cáo trước khi lịch tự hoàn thành.`,
     keywords: ["xac nhan xong", "hoan thanh", "tu hoan thanh"],
   },
   {
@@ -414,7 +414,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "hoan-thanh",
     q: "Kết quả không như mong đợi hoặc không giống ảnh mẫu?",
-    a: `Nói ngay với người làm khi họ còn ở đó để được chỉnh sửa trong phạm vi gói. Nếu không giải quyết được, chụp ảnh kết quả và ${REPORT_HOW} càng sớm càng tốt, chọn "Chất lượng không như cam kết". 360đẹp xem lịch hẹn, ảnh và tin nhắn, liên hệ hai bên; có thể đề nghị người làm làm lại hoặc giảm giá theo thoả thuận, và ẩn tác phẩm, hạn chế hay khoá hồ sơ nếu vi phạm. Vì bạn trả thẳng người làm, 360đẹp không thể tự hoàn tiền. Bạn có thể đánh giá trung thực, chọn nhận xét "Không giống mô tả" hoặc "Tay nghề chưa tốt".`,
+    a: `Nói ngay với người làm khi họ còn ở đó để được chỉnh sửa trong phạm vi gói. Nếu không giải quyết được, chụp ảnh kết quả và ${REPORT_HOW} càng sớm càng tốt, chọn "Chất lượng không như cam kết". 360đẹp xem lịch hẹn, ảnh và tin nhắn, liên hệ hai bên; có thể đề nghị người làm làm lại hoặc giảm giá theo thoả thuận, và ẩn tác phẩm, hạn chế hay khoá hồ sơ nếu vi phạm. Nếu bạn trả thẳng người làm, 360đẹp không thể tự hoàn khoản đó. Bạn có thể đánh giá trung thực, chọn nhận xét "Không giống mô tả" hoặc "Tay nghề chưa tốt".`,
     keywords: ["xau", "khong dep", "khong giong anh", "chat luong", "lam hong", "khong hai long"],
   },
   {
@@ -448,7 +448,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "danh-gia",
     q: "Đánh giá hoạt động thế nào? Có thật không?",
-    a: `Chỉ khách có lịch hoàn thành qua 360đẹp mới đánh giá được, trong ${REVIEW_WINDOW_DAYS} ngày sau khi hoàn thành. Đánh giá là "kín": hai bên không thấy đánh giá của nhau cho tới khi cả hai đã viết hoặc hết ${REVIEW_WINDOW_DAYS} ngày, nên không ai sửa đánh giá để trả đũa. Từ 3 sao trở xuống cần chọn ít nhất một điều chưa tốt. Bạn sửa được khi đánh giá chưa hiện; đã hiện thì không sửa, không xoá được. Điểm trung bình hiện khi có từ ${MIN_REVIEWS_FOR_AVERAGE} đánh giá.`,
+    a: `Chỉ khách có lịch hoàn thành qua 360đẹp mới đánh giá được, trong ${REVIEW_WINDOW_DAYS} ngày sau khi hoàn thành. Đánh giá của khách hiện công khai trên hồ sơ người làm ngay khi gửi. Từ 3 sao trở xuống cần chọn ít nhất một điều chưa tốt. Hãy kiểm tra kỹ trước khi gửi vì đã đăng thì không sửa hoặc xoá được. Điểm trung bình hiện khi có từ ${MIN_REVIEWS_FOR_AVERAGE} đánh giá.`,
     keywords: ["danh gia", "review", "sao", "nhan xet"],
   },
   {
@@ -464,7 +464,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "khach",
     topic: "danh-gia",
     q: "Người làm có đánh giá khách không? Ai thấy?",
-    a: `Có. Sau khi hoàn thành, người làm đánh giá khách một lần (từ 2 sao trở xuống phải nêu lý do). Đánh giá này không công khai: chỉ bạn, người viết và những người làm có lịch với bạn mới xem được, sau thời gian kín. Đánh giá về bạn bị xoá khi bạn xoá tài khoản.`,
+    a: `Có. Sau khi hoàn thành, người làm đánh giá khách một lần (từ 2 sao trở xuống phải nêu lý do). Đánh giá này không công khai: chỉ bạn, người viết và những người làm có lịch với bạn mới xem được, khi hệ thống mở quyền xem. Đánh giá về bạn bị xoá khi bạn xoá tài khoản.`,
     keywords: ["danh gia khach", "bi danh gia"],
   },
 
@@ -526,7 +526,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "chung",
     topic: "tranh-chap",
     q: "360đẹp xử lý tranh chấp giữa khách và người làm ra sao?",
-    a: `Bước 1: báo cáo sớm, tốt nhất trong 24 giờ sau sự việc, kèm bằng chứng (ảnh, tin nhắn trong app, biên lai chuyển khoản). Bước 2: 360đẹp xem lịch hẹn (phạm vi, giá, giờ đã chốt), tin nhắn và trao đổi với hai bên. Bước 3: kết quả có thể là nhắc nhở, đề nghị hai bên thoả thuận lại (làm lại, giảm giá), ẩn đánh giá hoặc tác phẩm vi phạm, điều chỉnh phí trong ví người làm, tạm khoá hoặc khoá tài khoản. 360đẹp không giữ tiền dịch vụ nên không thể tự hoàn tiền, nhưng sẽ cung cấp lịch sử lịch hẹn cho hai bên và cơ quan chức năng khi cần. Thoả thuận ngoài app không được xem xét.`,
+    a: `Bước 1: báo cáo sớm, tốt nhất trong 24 giờ sau sự việc, kèm bằng chứng (ảnh, tin nhắn trong app, biên lai chuyển khoản). Bước 2: 360đẹp xem lịch hẹn (phạm vi, giá, giờ đã chốt), tin nhắn và trao đổi với hai bên. Bước 3: kết quả có thể là nhắc nhở, đề nghị hai bên thoả thuận lại (làm lại, giảm giá), ẩn đánh giá hoặc tác phẩm vi phạm, điều chỉnh phí trong ví người làm, tạm khoá hoặc khoá tài khoản. 360đẹp không thể tự hoàn khoản trả trực tiếp cho người làm, nhưng sẽ cung cấp lịch sử lịch hẹn cho hai bên và cơ quan chức năng khi cần. Thoả thuận ngoài app không được xem xét.`,
     keywords: ["tranh chap", "giai quyet", "xu ly", "phan xu"],
   },
   {
@@ -807,7 +807,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "doi-tac",
     topic: "hoan-thanh",
     q: "Khi nào bấm “Hoàn thành”? Không bấm thì sao?",
-    a: `Nhận tiền xong thì bấm "Đã nhận tiền" để lưu xác nhận (khách được báo), rồi bấm "Hoàn thành". Khách cũng có thể bấm "Xác nhận đã xong"; nếu không ai bấm, lịch tự hoàn thành ${AUTO_COMPLETE_HOURS} giờ sau giờ kết thúc. Khi hoàn thành, hoa hồng được trừ vào ví, tin nhắn đóng và mở phần đánh giá ${REVIEW_WINDOW_DAYS} ngày. Gói nhiều buổi chỉ hoàn thành được khi đã làm đủ các buổi.`,
+    a: `Nhận tiền xong thì bấm "Đã nhận tiền" để lưu xác nhận (khách được báo), rồi bấm "Hoàn thành". Khách cũng có thể bấm "Xác nhận đã xong". Chỉ lịch đã bấm Bắt đầu và không có báo cáo đang xử lý mới có thể tự hoàn thành, sớm nhất ${AUTO_COMPLETE_HOURS} giờ sau khi hết thời lượng buổi làm. Khi hoàn thành, hoa hồng được trừ vào ví, tin nhắn đóng và mở phần đánh giá ${REVIEW_WINDOW_DAYS} ngày. Gói nhiều buổi chỉ hoàn thành được khi đã làm đủ các buổi.`,
     keywords: ["hoan thanh", "xong viec", "tu hoan thanh"],
   },
   {
@@ -833,7 +833,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "doi-tac",
     topic: "vi-phi",
     q: "Vì sao tôi bị chặn nhận lịch? “Trả phí trước đơn tiếp” là sao?",
-    a: "Khách trả tiền thẳng cho bạn, nên hoa hồng được ghi thành khoản phí trong ví khi lịch hoàn thành. Ví âm (dù chỉ 1đ) thì bạn tạm không nhận lịch, nhận việc mới hay bật lại nhận khách, và khách thấy bạn đang tạm không nhận job. Nạp đủ là mở lại ngay. Để không bị gián đoạn, hãy nạp trước một khoản vào ví. Phí nợ không tính lãi.",
+    a: "Với lịch khách trả trực tiếp cho bạn, hoa hồng được ghi thành khoản phí trong ví khi lịch hoàn thành. Ví âm (dù chỉ 1đ) thì bạn tạm không nhận lịch, nhận việc mới hay bật lại nhận khách, và khách thấy bạn đang tạm không nhận job. Nạp đủ là mở lại ngay. Để không bị gián đoạn, hãy nạp trước một khoản vào ví. Phí nợ không tính lãi.",
     keywords: ["vi am", "bi chan", "no phi", "khong nhan duoc lich", "tra phi"],
   },
   {
@@ -849,7 +849,7 @@ const ENTRIES: HelpEntry[] = [
     audience: "doi-tac",
     topic: "vi-phi",
     q: "Lưu tài khoản ngân hàng và mã QR để khách trả tiền thế nào?",
-    a: "Vào Studio → Nhận tiền & mã QR: nhập ngân hàng, số tài khoản, tên chủ tài khoản và tải ảnh mã QR từ ứng dụng ngân hàng của bạn. Chỉ bạn và đội ngũ 360đẹp xem được. Cuối buổi làm, mở lịch hẹn và bấm \"Hiện mã QR nhận tiền\": màn hình hiện số tiền cần trả và mã QR để khách quét; nhận đủ rồi bấm \"Đã nhận tiền\". 360đẹp không thu hộ tiền dịch vụ.",
+    a: "Vào Studio → Nhận tiền & mã QR: nhập ngân hàng, số tài khoản, tên chủ tài khoản và tải ảnh mã QR từ ứng dụng ngân hàng của bạn. Chỉ bạn và đội ngũ 360đẹp xem được. Cuối buổi làm, mở lịch hẹn và bấm \"Hiện mã QR nhận tiền\": màn hình hiện số tiền cần trả và mã QR để khách quét; nhận đủ rồi bấm \"Đã nhận tiền\". Nếu khách đã tạo QR qua 360đẹp, hãy kiểm tra tình trạng thanh toán trong lịch trước. Không thu thêm khi đã nhận tiền qua hệ thống.",
     keywords: ["qr", "tai khoan ngan hang", "nhan tien", "chuyen khoan", "stk"],
   },
   {

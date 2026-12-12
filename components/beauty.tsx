@@ -231,6 +231,7 @@ export function PostCard({ work, priority, className }: { work: Work; priority?:
   return (
     <Link
       ref={ref}
+      prefetch={false}
       href={`/works/${work.id}`}
       className={cn(
         "group block animate-fade-up overflow-hidden rounded-[var(--radius-lg)] border border-line bg-surface transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raised)]",
@@ -357,6 +358,7 @@ export function ProCard({ pro: basePro, category, className, price, serviceHref 
     .slice(0, 3)
   return (
     <Link
+      prefetch={false}
       href={serviceHref ?? `/pros/${pro.id}${category ? `?album=${category}` : ""}`}
       className={cn("group block rounded-[var(--radius-lg)] border border-line bg-surface p-3.5 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raised)]", className)}
     >

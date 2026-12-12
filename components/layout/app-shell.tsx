@@ -7,9 +7,10 @@ import { Bell, BriefcaseBusiness, CalendarDays, Compass, House, ListChecks, Mess
 import { Footer } from "@/components/layout/footer"
 import { LiveRegionProvider } from "@/components/live-region"
 import { CitySelect } from "@/components/shop"
-import { Avatar, Logo, Wordmark } from "@/components/ui"
+import { Avatar, Logo, PageSkeleton, Wordmark } from "@/components/ui"
+import { getTemplate } from "@/lib/catalog"
 import { actions } from "@/lib/client-actions"
-import { useApp } from "@/lib/store"
+import { getPro, useApp, type AppState } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 type NavItem = {
@@ -63,6 +64,20 @@ const NO_TABBAR = [/^\/book\//, /^\/dat-lich/, /^\/works\//, /^\/pros\/./, /^\/b
 // The pages a customer starts from carry the rose bar on a phone too; the rest have their own back bar.
 const PHONE_BAR = [/^\/$/, /^\/pros$/]
 
+// Stream known public pages independently of the navigation. Sending a
+// fallback for an unknown slug or a profile UUID would commit HTTP 200
+// before the route can return a 404 or redirect to its canonical address.
+function canStreamCatalog(path: string, state: AppState) {
+  if (["/", "/search", "/pros", "/spa"].includes(path)) return true
+  const match = /^\/(dich-vu|pros|works|book)\/([^/]+)$/.exec(path)
+  if (!match) return false
+  const [, section, id] = match
+  if (section === "dich-vu") return Boolean(getTemplate(id))
+  if (section === "works") return state.works.some((work) => work.id === id && !work.hiddenReason)
+  const pro = getPro(state, id)
+  return pro?.id === id && pro.published
+}
+
 /** Type and go: the results, with every filter, are on /search. */
 function HeaderSearch({ className }: { className?: string }) {
   const router = useRouter()
@@ -93,10 +108,10 @@ function InboxLinks({ unread }: { unread: number }) {
   const box = "relative inline-flex size-11 items-center justify-center rounded-full hover:bg-white/70"
   return (
     <>
-      <Link href="/tin-nhan" aria-label="Tin nhắn" className={box}>
+      <Link href="/tin-nhan" prefetch={false} aria-label="Tin nhắn" className={box}>
         <MessageSquare className="size-[22px]" aria-hidden />
       </Link>
-      <Link href="/thong-bao" aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : "Thông báo"} className={box}>
+      <Link href="/thong-bao" prefetch={false} aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : "Thông báo"} className={box}>
         <Bell className="size-[22px]" aria-hidden />
         {unread > 0 && (
           <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[11px] font-bold leading-[18px] text-white ring-2 ring-accent-soft">
@@ -125,7 +140,7 @@ function CustomerHeader({ top, isActive }: { top: NavItem[]; isActive: (item: Na
           {top.map((item) => (
             <Link
               key={item.href}
-              href={item.href}
+              href={item.href} prefetch={item.href === "/bookings" ? false : undefined}
               aria-current={isActive(item) ? "page" : undefined}
               className={cn("inline-flex h-11 items-center whitespace-nowrap text-[16px] hover:text-accent-dark", isActive(item) ? "font-bold text-accent-dark" : "font-medium text-ink")}
             >
@@ -215,7 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {top.map((item) => (
               <Link
                 key={item.href}
-                href={item.href}
+                href={item.href} prefetch={item.href === "/bookings" ? false : undefined}
                 aria-current={isActive(item) ? "page" : undefined}
                 className={cn(
                   // An ink underline marks where you are; nothing else is coloured.
@@ -246,10 +261,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <ShieldCheck className="size-4" aria-hidden /> Admin
                 </a>
               )}
-              <Link href="/tin-nhan" aria-label="Tin nhắn" className="inline-flex size-10 items-center justify-center rounded-full hover:bg-subtle">
+              <Link href="/tin-nhan" prefetch={false} aria-label="Tin nhắn" className="inline-flex size-10 items-center justify-center rounded-full hover:bg-subtle">
                 <MessageCircle className="size-5" />
               </Link>
-              <Link href="/thong-bao" aria-label="Thông báo" className="relative inline-flex size-10 items-center justify-center rounded-full hover:bg-subtle">
+              <Link href="/thong-bao" prefetch={false} aria-label="Thông báo" className="relative inline-flex size-10 items-center justify-center rounded-full hover:bg-subtle">
                 <Bell className="size-5" />
                 {state.unreadNotifications > 0 && (
                   <span className="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-[11px] font-bold leading-[18px] text-white ring-2 ring-surface">
@@ -286,7 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <main className={cn("mx-auto px-4 md:px-6", isPro ? "max-w-[1200px]" : "max-w-[1216px]", showTabbar ? "pb-28 md:pb-10" : "pb-6")} id="main">
-        {children}
+        {canStreamCatalog(pathname, state) ? <React.Suspense fallback={<PageSkeleton />}>{children}</React.Suspense> : children}
       </main>
 
       {/* Only on the customer side: the studio is a workspace, not a website. */}
@@ -305,7 +320,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 return (
                   <li key={item.href} className="flex items-center justify-center">
                     <Link
-                      href={item.href}
+                      href={item.href} prefetch={item.href === "/bookings" ? false : undefined}
                       aria-label={isPro ? "Đăng tác phẩm hoặc tuyển mẫu" : "Đăng yêu cầu"}
                       aria-current={active ? "page" : undefined}
                       className="flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[11.5px] font-bold text-ink"
@@ -318,7 +333,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               return (
                 <li key={item.href}>
                   <Link
-                    href={item.href}
+                    href={item.href} prefetch={item.href === "/bookings" ? false : undefined}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       // A tab bar is the most-tapped thing in the app: 44px tall

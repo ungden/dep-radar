@@ -1,6 +1,6 @@
 import * as React from "react"
 import { TextInput, View } from "react-native"
-import { BLIND_NOTE, reviewWindow } from "@/shared"
+import { PARTNER_REVIEW_NOTICE, reviewWindow } from "@/shared"
 import { reviewCustomer, type BookingItem } from "@/data/bookings"
 import { colors, fonts, radius } from "@/theme"
 import { Button } from "@/ui/button"
@@ -34,7 +34,7 @@ export function CustomerReviewCard({ booking: b, now, onDone }: { booking: Booki
         </Txt>
         {r.body ? <Txt color={colors.inkSoft}>{r.body}</Txt> : null}
         <Txt v="meta" color={colors.muted}>
-          {r.publishedAt ? "Đánh giá đã hiện với khách." : BLIND_NOTE}
+          {r.publishedAt ? "Đánh giá đã hiện với khách." : PARTNER_REVIEW_NOTICE}
         </Txt>
       </Card>
     )
@@ -66,7 +66,7 @@ export function CustomerReviewCard({ booking: b, now, onDone }: { booking: Booki
     <Card>
       <Txt w={700}>Đánh giá {b.customer.name}</Txt>
       <Txt v="meta" color={colors.inkSoft}>
-        Còn {win.daysLeft} ngày. {BLIND_NOTE}
+        Còn {win.daysLeft} ngày. {PARTNER_REVIEW_NOTICE}
       </Txt>
       <View style={{ alignItems: "center", gap: 4, paddingVertical: 4 }}>
         <StarPicker value={rating} onChange={setRating} size={30} />

@@ -1,6 +1,8 @@
 "use client"
 
-import { isSpa, providerLocationOpen } from "@/lib/launch"
+import { useNow } from "@/lib/clock"
+
+import { isSpa, listingLocationOpen, providerLocationOpen } from "@/lib/launch"
 
 import * as React from "react"
 import { Suspense } from "react"
@@ -22,7 +24,7 @@ import { interestsFrom, rankFeed, type VerticalFilter } from "@/lib/feed"
 import { CITIES, placeWords } from "@/lib/geo"
 import { listedOptions, serviceOffers, sortServiceOffers } from "@/lib/offers"
 import { categoryTerms, matchesQuery } from "@/lib/search"
-import { distanceToCustomer, fromPrice, proView, servicesOf, useApp, type AppState } from "@/lib/store"
+import { distanceToCustomer, proView, servicesOf, useApp, type AppState } from "@/lib/store"
 import { categoriesInTrade } from "@/lib/trade"
 import { isVerified } from "@/lib/trust"
 import type { CategoryId, Pro, Work } from "@/lib/types"
@@ -63,8 +65,8 @@ function SearchView() {
   const [q, setQ] = React.useState(query)
   const [filtersOpen, setFiltersOpen] = React.useState(false)
   const [categoriesOpen, setCategoriesOpen] = React.useState(false)
-  // Rendered on the server and in the browser: fixing "now" once keeps both in step.
-  const [now] = React.useState(() => new Date())
+  const timestamp = useNow()
+  const now = React.useMemo(() => new Date(timestamp), [timestamp])
 
   const rawCategory = params.get("category")
   const category = CATEGORIES.some((c) => c.id === rawCategory) ? (rawCategory as CategoryId) : null
@@ -87,12 +89,15 @@ function SearchView() {
 
   const setParams = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString())
+    if (next.has("vertical") && !next.has("nganh")) next.set("nganh", next.get("vertical")!)
     next.delete("vertical")
     for (const [k, v] of Object.entries(patch)) {
       if (v) next.set(k, v)
       else next.delete(k)
     }
-    router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false })
+    // Every filter uses the loaded snapshot. Keep links shareable without
+    // fetching a new server component tree for each chip or tab.
+    window.history.replaceState(null, "", `${pathname}${next.size ? `?${next}` : ""}`)
   }
   const setVertical = (v: VerticalFilter) =>
     setParams({ nganh: v === "all" ? null : v, category: category && (v === "all" || verticalOf(category) === v) ? category : null })
@@ -122,23 +127,26 @@ function SearchView() {
   }, [state, proOk, city, vertical, category, comesToYou, maxPrice, query, sort])
 
   const works = React.useMemo(() => {
+    const prices = new Map<Work, number>()
     const list = state.works.filter((w) => {
       const pro = proView(state, w.proId)
       if (!pro || !proOk(pro)) return false
       if (vertical !== "all" && verticalOf(w.category) !== vertical) return false
       if (category && w.category !== category) return false
       const tpl = getTemplate(w.templateId)
-      if (comesToYou && tpl?.studioOnly) return false
-      const options = tpl ? listedOptions(tpl, servicesOf(state, w.proId).find((s) => s.templateId === w.templateId)?.prices ?? {}, state.platform?.studioBookingOpen) : []
-      if (maxPrice && !options.some((o) => o.minimumTotal <= maxPrice)) return false
+      if (!tpl || (comesToYou && tpl.studioOnly) || !listingLocationOpen(tpl, pro, state.platform?.studioBookingOpen)) return false
+      if (maxPrice || sort === "price") {
+        const listing = servicesOf(state, w.proId).find((s) => s.templateId === w.templateId)
+        const options = listedOptions(tpl, listing?.prices ?? {}, state.platform?.studioBookingOpen || isSpa(pro))
+        const price = Math.min(...options.map((o) => o.minimumTotal))
+        if (maxPrice && price > maxPrice) return false
+        prices.set(w, price)
+      }
       // The work itself, not the person: "nail" should not return a makeup
       // photo because its author also does nails.
       return matchesQuery(`${w.title} ${w.description} ${tpl?.name ?? ""} ${categoryLabel(w.category)}`, query)
     })
-    if (sort === "price")
-      return [...list].sort(
-        (a, b) => (fromPrice(state, a.proId, a.templateId) ?? Infinity) - (fromPrice(state, b.proId, b.templateId) ?? Infinity),
-      )
+    if (sort === "price") return list.sort((a, b) => prices.get(a)! - prices.get(b)!)
     if (sort === "near")
       return [...list].sort((a, b) => (distanceToCustomer(state, a.proId) ?? Infinity) - (distanceToCustomer(state, b.proId) ?? Infinity))
     // "Phù hợp nhất" is the same ranking as the home feed.
@@ -164,7 +172,7 @@ function SearchView() {
       if (!proOk(p) || isSpa(p)) return false
       if (vertical !== "all" && !p.categories.some((c) => verticalOf(c) === vertical)) return false
       if (category && !p.categories.includes(category)) return false
-      if (!matchesQuery(proText(state, p), query)) return false
+      if (query && !matchesQuery(proText(state, p), query)) return false
       for (const listing of servicesOf(state, p.id)) {
         const t = getTemplate(listing.templateId)
         if (!t || t.addon || (category && t.category !== category) || (vertical !== "all" && verticalOf(t.category) !== vertical) || (comesToYou && t.studioOnly)) continue
@@ -298,7 +306,7 @@ function SearchView() {
             )
           ) : mode === "works" ? (
             works.length ? (
-              <WorkResults works={works} />
+              <WorkResults key={params.toString()} works={works} />
             ) : (
               <NoResults vertical={vertical} filtered={active > 0} onClear={clearFilters} />
             )

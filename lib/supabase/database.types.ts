@@ -2463,6 +2463,10 @@ export type Database = {
         Args: { p_thread: string }
         Returns: undefined
       }
+      mark_thread_read_through: {
+        Args: { p_message: string; p_thread: string }
+        Returns: undefined
+      }
       my_referral_code: { Args: never; Returns: string }
       notify: {
         Args: {

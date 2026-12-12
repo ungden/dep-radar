@@ -40,7 +40,7 @@ export function ServiceCard({ offer, priority, href }: { offer: ServiceOffer; pr
   // Without a real photo the card borrows its category's illustration and says so.
   const photo = offer.photo ?? categoryPhoto(template.category)
   return (
-    <Link href={href ?? `/dich-vu/${template.id}`} className={cardClass}>
+    <Link prefetch={false} href={href ?? `/dich-vu/${template.id}`} className={cardClass}>
       <div className="relative aspect-square overflow-hidden bg-subtle sm:aspect-[4/3]">
         <Image
           src={photo}
@@ -87,7 +87,7 @@ export function ServiceCard({ offer, priority, href }: { offer: ServiceOffer; pr
 export function CatalogCard({ template, index = 0, priority }: { template: ServiceTemplate; index?: number; priority?: boolean }) {
   const start = [...template.variants].sort((a, b) => a.tiers[0] - b.tiers[0])[0]
   return (
-    <Link href={`/dich-vu/${template.id}`} className={cardClass}>
+    <Link prefetch={false} href={`/dich-vu/${template.id}`} className={cardClass}>
       <div className="relative aspect-square overflow-hidden bg-subtle sm:aspect-[4/3]">
         <Image
           src={categoryPhoto(template.category, index)}

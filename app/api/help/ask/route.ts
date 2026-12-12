@@ -4,7 +4,7 @@ import { createThrottle } from "@/lib/auth/throttle"
 import { QUESTION_MAX, askHelp } from "@/lib/help/assistant"
 import { isHelpAudience } from "@/lib/help/knowledge"
 import { maskPersonal } from "@/lib/help/search"
-import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server"
+import { authUser, supabaseAdmin } from "@/lib/supabase/server"
 
 /**
  * POST { question, audience: "khach" | "doi-tac" }
@@ -26,22 +26,23 @@ export async function POST(request: Request) {
     const error = read.status === 429 ? "Bạn hỏi hơi nhanh, thử lại sau vài phút nhé." : read.error
     return NextResponse.json({ error }, { status: read.status })
   }
-  const question = typeof read.body.question === "string" ? read.body.question.trim().slice(0, QUESTION_MAX) : ""
+  // Mask before sending to the model. The replacements can grow a question
+  // beyond the database limit, so truncate afterwards.
+  const question = typeof read.body.question === "string" ? maskPersonal(read.body.question.trim()).slice(0, QUESTION_MAX) : ""
   const audience = isHelpAudience(read.body.audience) ? read.body.audience : "khach"
   if (question.length < 3) return NextResponse.json({ error: "Bạn gõ câu hỏi đầy đủ hơn giúp mình nhé." }, { status: 400 })
 
-  const result = await askHelp(audience, question)
+  const [result, user] = await Promise.all([askHelp(audience, question), authUser().catch(() => null)])
 
   let id: string | null = null
   try {
-    const { data: auth } = await (await supabaseServer()).auth.getUser()
-    const { data } = await supabaseAdmin()
+    const { data, error } = await supabaseAdmin()
       .from("help_questions")
       .insert({
-        account_id: auth.user?.id ?? null,
+        account_id: user?.id ?? null,
         audience,
-        question: maskPersonal(question),
-        answer: result.answer,
+        question,
+        answer: maskPersonal(result.answer),
         sources: result.sources,
         covered: result.covered,
         handoff: result.handoff,
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
       })
       .select("id")
       .single()
+    if (error) console.error("help question not logged:", error.code)
     id = data?.id ?? null
   } catch (err) {
     // Logging is for the staff; the person still gets the answer.

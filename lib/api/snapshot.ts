@@ -1,5 +1,6 @@
+import { catalogOrder, readPages } from "@/lib/read-pages"
 import { foldCartLines } from "@/lib/service-cart"
-import { catalogReadStatus } from "@/lib/catalog-read"
+import { assembleServices, attachSpaHours, catalogReadStatus } from "@/lib/catalog-read"
 import { cookies } from "next/headers"
 import { getTemplate, getVariant } from "@/lib/catalog"
 import { authUser, supabaseServer } from "@/lib/supabase/server"
@@ -49,6 +50,8 @@ export interface AppSnapshot {
   city: string | null
   pros: Pro[]
   works: Work[]
+  /** The owner can manage unpublished and moderated work only in Studio. */
+  myWorks: Work[]
   reviews: Review[]
   proServices: ProService[]
   bookings: Booking[]
@@ -121,6 +124,7 @@ export const emptySnapshot: AppSnapshot = {
   city: null,
   pros: [],
   works: [],
+  myWorks: [],
   reviews: [],
   proServices: [],
   bookings: [],
@@ -156,7 +160,7 @@ const first = (v: unknown): Row => (Array.isArray(v) ? ((v[0] ?? {}) as Row) : (
 
 const PRO_BASE = `
   id, slug, display_name, avatar_path, title, bio, highlights, categories,
-  city, district, lat, lng, areas, home_service, studio_address, max_travel_km,
+  city, district, areas, home_service, studio_address, max_travel_km,
   years_exp, accepting_jobs, published, identity_status, rating_avg, rating_count,
   completed_jobs, response_minutes, created_at`
 const PRO_SELECT = `${PRO_BASE}, equipment`
@@ -255,16 +259,129 @@ function rowsOf<T>(label: string, result: { data: T[] | null; error: { message: 
   return result.data ?? []
 }
 
+type ServerClient = Awaited<ReturnType<typeof supabaseServer>>
+
+// All these reads depend only on the verified account, not the public catalogue.
+function readPersonalRows(supabase: ServerClient, me: string) {
+  return Promise.all([
+    orLegacy(
+      (legacy) =>
+        supabase
+          .from("accounts")
+          .select(
+            `id, full_name, phone, active_role, is_admin, created_at${legacy >= 2 ? "" : ", interests"}${legacy >= 1 ? "" : ", referred_by"}`,
+          )
+          .eq("id", me)
+          .maybeSingle(),
+      2,
+    ),
+    orLegacy(
+      (legacy) =>
+        readPages(() => supabase
+          .from("bookings")
+          .select(`
+            id, customer_id, pro_id, template_id, variant_id, quantity, source, status,
+            starts_at, duration_min, at_home, address, note,
+            service_price, distance_km, travel_fee, urgent_fee, total, commission_rate, commission, payout,
+            payment_method, confirm_by, cancel_reason, cancelled_by, cancelled_at, completed_at,
+            reschedule_to, reschedule_by, created_at,
+            ${legacy === 0 ? "service_contract, customer_name, paid_at, parent_booking_id, in_cart, departed_at, started_at, reference_photos," : ""}
+            ${legacy >= 2 ? "" : "usage_scope, consent_repost, booking_group_id, delivery_due_at, delivered_at, delivery_url, delivery_note, delivery_accepted_at,"}
+            ${legacy >= 1 ? "" : "discount, voucher_id,"}
+            customer:accounts!bookings_customer_id_fkey (full_name, phone),
+            pro:pros!bookings_pro_id_fkey!inner (display_name, accounts!pros_id_fkey (phone)),
+            reviews (booking_id, rating, tags, body, photo_paths${legacy >= 1 ? "" : ", published_at"})
+          `)
+          .or(`customer_id.eq.${me},pro_id.eq.${me}`), ["-starts_at", "id"]),
+      2,
+    ),
+    // First fall back from reference photos (20261016100000), then frozen scope, then the older match-then-chat columns.
+    orLegacy((legacy) =>
+      readPages(() => supabase
+        .from("jobs")
+        .select(`
+          id, customer_id, template_id, variant_id, quantity, description, starts_at,
+          at_home, city, district, customer_name, payment_method, status, created_at
+          ${legacy >= 3 ? "" : ", price, booking_id, notified"}
+          ${legacy >= 2 ? "" : ", service_contract, max_total"}
+          ${legacy >= 1 ? "" : ", reference_photos"}
+        `), ["-created_at", "id"]),
+      3,
+    ),
+    supabase.from("addresses").select("id, label, city, district, detail, note, lat, lng, is_default").eq("account_id", me).order("created_at"),
+    readPages(() => supabase.from("saved_works").select("work_id").eq("account_id", me), ["work_id"]),
+    readPages(() => supabase.from("follows").select("pro_id").eq("account_id", me), ["pro_id"]),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("account_id", me).is("read_at", null),
+    // Row level security returns only the caller's own; empty for a customer.
+    supabase
+      .from("time_blocks")
+      .select("id, starts_at, ends_at, note")
+      .eq("pro_id", me)
+      .gt("ends_at", new Date().toISOString())
+      .order("starts_at")
+      .limit(200),
+    readPages(() => supabase.from("user_blocks").select("blocked").eq("blocker", me), ["blocked"]),
+    // Row level security returns only the caller's own. Missing before the
+    // referral migration, which reads as none.
+    supabase
+      .from("vouchers")
+      .select("id, amount, min_total, expires_at, booking_id, used_at, note, created_at")
+      .eq("account_id", me)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    // The customer's own no-show disputes, so the form is not offered twice.
+    supabase.from("reports").select("booking_id").eq("reporter_id", me).eq("reason", "no_show_dispute"),
+  ])
+}
+
+// Bound URL size and concurrent reads for accounts with many customers and
+// for the nationwide spa directory. A failed batch must not look complete.
+async function readByIds(ids: string[], load: (batch: string[]) => Promise<{ data: Row[] | null; error: { message: string } | null }>) {
+  const data: Row[] = []
+  for (let start = 0; start < ids.length; start += 240) {
+    const tasks = []
+    for (let i = start; i < Math.min(start + 240, ids.length); i += 80) tasks.push(load(ids.slice(i, i + 80)))
+    for (const batch of await Promise.all(tasks)) {
+      if (batch.error) return { data: null, error: batch.error }
+      data.push(...(batch.data ?? []))
+    }
+  }
+  return { data, error: null }
+}
+
+async function readSpaHours(supabase: ServerClient, pros: Pro[]) {
+  const ids = pros.filter((p) => p.kind === "spa").map((p) => p.uuid)
+  const result = await readByIds(ids, (batch) => readPages(() => supabase
+    .from("working_hours")
+    .select("pro_id, weekday, start_min, end_min")
+    .in("pro_id", batch), catalogOrder.hours))
+  attachSpaHours(pros, rowsOf("spa hours", result))
+}
+
+async function readCustomerReviews(supabase: ServerClient, me: string, customers: string[]) {
+  // Keep the party filter even for an admin browsing their own account.
+  const ids = [...new Set([me, ...customers])]
+  return readByIds(ids, (batch) => orLegacy((legacy) => readPages(() => {
+    const query = supabase.from("customer_reviews").select(
+      `booking_id, pro_id, customer_id, rating, body, created_at${legacy ? "" : ", published_at"}, pro:pros!customer_reviews_pro_id_fkey (slug, display_name)`,
+    )
+    // All reviews written by this partner go into the first batch only.
+    return batch[0] === me
+      ? query.or(`pro_id.eq.${me},customer_id.in.(${batch.join(",")})`)
+      : query.in("customer_id", batch).neq("pro_id", me)
+  }, catalogOrder.reviews)))
+}
+
 export async function loadSnapshot(): Promise<AppSnapshot> {
   const supabase = await supabaseServer()
   const auth = { user: await authUser() }
   const me = auth.user?.id ?? null
   const city = (await cookies()).get(CITY_COOKIE)?.value ?? null
 
-  const [prosRes, ownProRes, worksRes, reviewsRes, pricesRes, listingsRes, modelsRes, statsRes, castingsRes, platformRes] =
+  const [prosRes, ownProRes, worksRes, reviewsRes, pricesRes, listingsRes, modelsRes, statsRes, castingsRes, platformRes, personal] =
     await Promise.all([
       orLegacy((legacy) =>
-        supabase.from("pros").select(legacy >= 2 ? PRO_BASE : legacy === 1 ? PRO_SELECT : PRO_SELECT + SPA_COLUMNS).eq("published", true).is("suspended_at", null),
+        readPages(() => supabase.from("pros").select(legacy >= 2 ? PRO_BASE : legacy === 1 ? PRO_SELECT : PRO_SELECT + SPA_COLUMNS).eq("published", true).is("suspended_at", null), catalogOrder.pros),
         2,
       ),
       // The caller's own profile is not in that list until it is published, and
@@ -282,35 +399,33 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
           )
         : Promise.resolve({ data: null, error: null }),
       orLegacy((legacy) =>
-        supabase
+        readPages(() => supabase
           .from("works")
           // Row level security already makes works public; the freelancer's own
           // unpublished ones have to be here too, or they cannot manage them.
           // Generations: 1 = before hidden posts (20260929100000), 2 = before clips.
           .select(
             `id, slug, pro_id, template_id, title, description, image_paths, sort_order, created_at${legacy >= 2 ? "" : ", kind, video_path"}${legacy ? "" : ", hidden_at, hidden_reason"}`,
-          )
-          .order("sort_order"),
+          ), catalogOrder.works),
         2,
       ),
       orLegacy((legacy) =>
-        supabase
+        readPages(() => supabase
           .from("reviews")
           // No join: `bookings` is private, and a review has to be readable by
           // anyone looking at the profile.
           .select(
             `booking_id, pro_id, author_name, service_label, rating, tags, body, photo_paths, reply, created_at${legacy ? "" : ", published_at"}`,
           )
-          .is("hidden_at", null)
-          .order("created_at", { ascending: false }),
+          .is("hidden_at", null), catalogOrder.reviews),
       ),
-      supabase.from("pro_service_prices").select("pro_id, template_id, variant_id, price, note"),
-      supabase.from("pro_services").select("pro_id, template_id, active"),
+      readPages(() => supabase.from("pro_service_prices").select("pro_id, template_id, variant_id, price, note"), catalogOrder.prices),
+      readPages(() => supabase.from("pro_services").select("pro_id, template_id, active"), catalogOrder.listings),
       // Separate from the pros query: a failed embed would blank the whole feed.
-      supabase
+      readPages(() => supabase
         .from("model_profiles")
-        .select("pro_id, height_cm, top_size, bottom_size, shoe_size, styles, accepts, refuses"),
-      supabase.rpc("work_stats_30d"),
+        .select("pro_id, height_cm, top_size, bottom_size, shoe_size, styles, accepts, refuses"), ["pro_id"]),
+      readPages(() => supabase.rpc("work_stats_30d"), catalogOrder.stats),
       supabase
         .from("castings")
         // Row level security decides which calls come back (open ones, the
@@ -333,10 +448,12 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
           )
           .maybeSingle(),
       ),
+      me ? readPersonalRows(supabase, me) : null,
     ])
 
   const modelOf = new Map(rowsOf("model profiles", modelsRes).map((row: Row) => [row.pro_id as string, row]))
-  const pros = rowsOf("pros", prosRes).map((row: Row) => toPro(row, modelOf.get(row.id)))
+  const publicRows = rowsOf<Row>("pros", prosRes)
+  const pros = publicRows.map((row) => toPro(row, modelOf.get(row.id)))
   if (ownProRes.data) {
     // Their own row, even when they are also in the public list: it carries the review.
     const own = ownProRes.data as Row
@@ -346,18 +463,13 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
   }
   const slugOf = new Map(pros.map((p) => [p.uuid, p.id]))
 
-  // A spa card says whether it is open now: its opening hours are its working hours.
-  const spaIds = pros.filter((p) => p.kind === "spa").map((p) => p.uuid)
-  if (spaIds.length) {
-    const { data: hourRows } = await supabase.from("working_hours").select("pro_id, weekday, start_min, end_min").in("pro_id", spaIds)
-    for (const pro of pros) {
-      if (pro.kind !== "spa") continue
-      pro.openingHours = ((hourRows ?? []) as Row[]).filter((h) => h.pro_id === pro.uuid).map((h) => ({ weekday: Number(h.weekday), startMin: Number(h.start_min), endMin: Number(h.end_min) }))
-    }
-  }
-
-  const workRows = rowsOf("works", worksRes)
-  const works: Work[] = workRows.map((row: Row) => {
+  // Moderators and owners may read hidden posts through RLS. Public views
+  // must still only show posts belonging to the published directory.
+  const published = new Set(publicRows.map((row) => row.id))
+  const workRows = rowsOf<Row>("works", worksRes).filter((row) =>
+    (me && row.pro_id === me) || (published.has(row.pro_id) && !row.hidden_at),
+  )
+  const allWorks: Work[] = workRows.map((row) => {
     const template = getTemplate(row.template_id)
     return {
       id: row.slug,
@@ -374,6 +486,9 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
       hiddenReason: row.hidden_at ? row.hidden_reason || "Bài đăng chưa phù hợp với quy định của 360dep." : undefined,
     }
   })
+
+  const works = allWorks.filter((work, index) => !work.hiddenReason && published.has(workRows[index].pro_id))
+  const myWorks = me ? allWorks.filter((_, index) => workRows[index].pro_id === me) : []
 
   // The public list: a blind review is readable by its author (row level
   // security), but it is not on the profile until it is published.
@@ -394,26 +509,7 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
     }
   })
 
-  const priceRows = rowsOf("prices", pricesRes)
-  const proServices: ProService[] = rowsOf("listings", listingsRes).map((row: Row) => {
-    const slug = slugOf.get(row.pro_id) ?? row.pro_id
-    return {
-      id: `${slug}:${row.template_id}`,
-      proId: slug,
-      templateId: row.template_id,
-      active: row.active,
-      prices: Object.fromEntries(
-        priceRows
-          .filter((p) => p.pro_id === row.pro_id && p.template_id === row.template_id)
-          .map((p) => [p.variant_id, p.price]),
-      ),
-      notes: Object.fromEntries(
-        priceRows
-          .filter((p) => p.pro_id === row.pro_id && p.template_id === row.template_id && p.note)
-          .map((p) => [p.variant_id, p.note as string]),
-      ),
-    }
-  })
+  const proServices = assembleServices(rowsOf("listings", listingsRes), rowsOf("prices", pricesRes), slugOf)
 
   const workSlugOf = new Map(workRows.map((w: Row) => [w.id as string, w.slug as string]))
 
@@ -485,9 +581,11 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
     : emptyPlatform
 
   const base: AppSnapshot = { ...emptySnapshot, ...catalogReadStatus({ pros: prosRes, prices: pricesRes, listings: listingsRes, works: worksRes }), city, pros, works, reviews, proServices, workStats, castings, platform }
-  if (!me) return base
+  if (!me || !personal) {
+    await readSpaHours(supabase, pros)
+    return base
+  }
 
-  // Signed in: their own bookings, requests, addresses and shortlist.
   const [
     accountRes,
     bookingsRes,
@@ -500,85 +598,7 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
     blockedRes,
     vouchersRes,
     disputesRes,
-    walletRes,
-    payCodeRes,
-  ] = await Promise.all([
-    orLegacy(
-      (legacy) =>
-        supabase
-          .from("accounts")
-          .select(
-            `id, full_name, phone, active_role, is_admin, created_at${legacy >= 2 ? "" : ", interests"}${legacy >= 1 ? "" : ", referred_by"}`,
-          )
-          .eq("id", me)
-          .maybeSingle(),
-      2,
-    ),
-    orLegacy(
-      (legacy) =>
-        supabase
-          .from("bookings")
-          .select(`
-            id, customer_id, pro_id, template_id, variant_id, quantity, source, status,
-            starts_at, duration_min, at_home, city, district, address, address_note, note,
-            service_price, distance_km, travel_fee, urgent_fee, total, commission_rate, commission, payout,
-            payment_method, confirm_by, cancel_reason, cancelled_by, cancelled_at, completed_at,
-            reschedule_to, reschedule_by, created_at,
-            ${legacy === 0 ? "service_contract, customer_name, paid_at, parent_booking_id, in_cart, departed_at, started_at, reference_photos," : ""}
-            ${legacy >= 2 ? "" : "usage_scope, consent_repost, booking_group_id, delivery_due_at, delivered_at, delivery_url, delivery_note, delivery_accepted_at,"}
-            ${legacy >= 1 ? "" : "discount, voucher_id,"}
-            customer:accounts!bookings_customer_id_fkey (full_name, phone),
-            pro:pros!bookings_pro_id_fkey!inner (slug, display_name, avatar_path, accounts!pros_id_fkey (phone)),
-            reviews (booking_id, rating, tags, body, photo_paths${legacy >= 1 ? "" : ", published_at"})
-          `)
-          .or(`customer_id.eq.${me},pro_id.eq.${me}`)
-          .order("starts_at", { ascending: false }),
-      2,
-    ),
-    // First fall back from reference photos (20261016100000), then frozen scope, then the older match-then-chat columns.
-    orLegacy((legacy) =>
-      supabase
-        .from("jobs")
-        .select(`
-          id, customer_id, template_id, variant_id, quantity, description, starts_at,
-          at_home, address_id, city, district, customer_name, payment_method, status, created_at
-          ${legacy >= 3 ? "" : ", price, booking_id, notified"}
-          ${legacy >= 2 ? "" : ", service_contract, max_total"}
-          ${legacy >= 1 ? "" : ", reference_photos"}
-        `)
-        .order("created_at", { ascending: false }),
-      3,
-    ),
-    supabase.from("addresses").select("*").eq("account_id", me).order("created_at"),
-    supabase.from("saved_works").select("work_id").eq("account_id", me),
-    supabase.from("follows").select("pro_id").eq("account_id", me),
-    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("account_id", me).is("read_at", null),
-    // Row level security returns only the caller's own; empty for a customer.
-    supabase
-      .from("time_blocks")
-      .select("id, starts_at, ends_at, note")
-      .eq("pro_id", me)
-      .gt("ends_at", new Date().toISOString())
-      .order("starts_at")
-      .limit(200),
-    supabase.from("user_blocks").select("blocked").eq("blocker", me),
-    // Row level security returns only the caller's own. Missing before the
-    // referral migration, which reads as none.
-    supabase
-      .from("vouchers")
-      .select("id, amount, min_total, expires_at, booking_id, used_at, note, created_at")
-      .eq("account_id", me)
-      .order("created_at", { ascending: false })
-      .limit(100),
-    // The customer's own no-show disputes, so the form is not offered twice.
-    supabase.from("reports").select("booking_id").eq("reporter_id", me).eq("reason", "no_show_dispute"),
-    // A freelancer's wallet and the code their fee transfers carry. Only the
-    // caller's own: my_wallet_balance reads auth.uid().
-    ownProRes.data ? supabase.rpc("my_wallet_balance" as never, {} as never) : Promise.resolve({ data: null, error: null }),
-    ownProRes.data
-      ? supabase.from("pros").select("pay_code").eq("id", me).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-  ])
+  ] = personal
 
   // Loose on purpose: the select differs by whether the migrations are in.
   const account = accountRes.data as Row | null
@@ -695,20 +715,20 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
   // What freelancers said about customers: the caller's own reviews either way
   // round, plus -- for a freelancer -- the history of every customer they have a
   // booking with, so they can see who they are about to go and meet.
-  const customersOfMine = [...new Set(bookings.filter((b) => !b.mine).map((b) => b.customerId))]
-  const reviewFilter = [`pro_id.eq.${me}`, `customer_id.eq.${me}`]
-  if (customersOfMine.length) reviewFilter.push(`customer_id.in.(${customersOfMine.join(",")})`)
-  const customerReviewsRes = await orLegacy((legacy) =>
-    supabase
-      .from("customer_reviews")
-      .select(
-        `booking_id, pro_id, customer_id, rating, body, created_at${legacy ? "" : ", published_at"}, pro:pros!customer_reviews_pro_id_fkey (slug, display_name)`,
-      )
-      .or(reviewFilter.join(","))
-      .order("created_at", { ascending: false })
-      .limit(500),
-  )
-  const customerReviews: CustomerReviewItem[] = rowsOf("customer reviews", customerReviewsRes).map((row: Row) => {
+  const customersOfMine = bookings.filter((b) => !b.mine).map((b) => b.customerId)
+  const [customerReviewsRes, walletRes, payCodeRes] = await Promise.all([
+    readCustomerReviews(supabase, me, customersOfMine),
+    // A freelancer's wallet and the code their fee transfers carry. Only the
+    // caller's own: my_wallet_balance reads auth.uid().
+    ownProRes.data ? supabase.rpc("my_wallet_balance" as never, {} as never) : Promise.resolve({ data: null, error: null }),
+    ownProRes.data
+      ? supabase.from("pros").select("pay_code").eq("id", me).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    readSpaHours(supabase, pros),
+  ])
+  const customerRows = rowsOf("customer reviews", customerReviewsRes)
+  if (customersOfMine.length >= 80) customerRows.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const customerReviews: CustomerReviewItem[] = customerRows.map((row: Row) => {
     const pro = first(row.pro)
     return {
       bookingId: row.booking_id,
@@ -763,6 +783,7 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
 
   return {
     ...base,
+    myWorks,
     session,
     bookings,
     jobs,

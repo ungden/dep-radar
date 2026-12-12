@@ -34,6 +34,22 @@ describe("bookable starting offers", () => {
     const offers = serviceOffers(browse([pro("a")], [listing("a", "hair-color", { short: 500000 })]))
     expect(offers).toEqual([])
   })
+  it("reserves eligible photos and skips moderated posts when borrowing", () => {
+    const input = browse([pro("a")], [
+      listing("a", "nail-gel", { hand: 90000 }),
+      listing("a", "nail-extension", { tips: 140000 }),
+      listing("a", "nail-gel", { "hand-foot": 90000 }),
+    ])
+    const work = { id: "w", dbId: "w", kind: "before_after" as const, proId: "a", templateId: "nail-extension", category: "nail" as const, title: "", description: "", images: ["before", "after"], createdAt: "2026-10-11" }
+    const offers = serviceOffers({ ...input, works: [
+      { ...work, id: "hidden", templateId: "nail-gel", hiddenReason: "Đã ẩn", images: ["hidden"] },
+      work,
+      { ...work, id: "extra", templateId: "nail-removal", images: ["extra"] },
+    ] })
+    expect(offers.map((o) => o.photo)).toEqual(["extra", "after"])
+    expect(offers[0].pros).toHaveLength(1)
+    expect(offers[0].durationMin).toBe(45)
+  })
   it("ignores orphaned variants and non-finite prices", () => {
     const offers = serviceOffers(browse([pro("a")], [listing("a", "nail-gel", { old: 1, hand: Number.NaN, "hand-foot": 400000 })]))
     expect(offers[0].variant).toBe(getTemplate("nail-gel")!.variants[1])

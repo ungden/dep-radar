@@ -182,3 +182,7 @@ export function rebookCart(booking: CartLine & { lines?: BookedLine[] }) {
     : [booking]
   return full.map((line) => `${cartLineKey(line)}:${line.quantity}`).join(",")
 }
+
+export function rebookHref(booking: CartLine & { proId: string; lines?: BookedLine[] }) {
+  return `/book/${encodeURIComponent(booking.proId)}?cart=${encodeURIComponent(rebookCart(booking))}`
+}

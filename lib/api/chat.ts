@@ -1,8 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server"
-import { LOCATION_PREVIEW, isLocationBody } from "@/lib/chat-location"
+import { authUser, supabaseAdmin, supabaseServer } from "@/lib/supabase/server"
+import { readPages } from "@/lib/read-pages"
+import { messagePage, signChatImages, type ChatCursor, type ChatPage } from "@/lib/chat-history"
+import { inboxPreview, inboxQuery } from "@/lib/chat-inbox"
 import { bookingChatOpen, type ChatStatus } from "@/lib/connection"
 import type { ActionResult } from "./actions"
 import { GENERIC, messageFor, orLegacy } from "./errors"
@@ -48,24 +50,13 @@ const one = (v: unknown) => (Array.isArray(v) ? ((v[0] ?? {}) as Record<string, 
 
 export async function listThreads(): Promise<ThreadSummary[]> {
   const supabase = await supabaseServer()
-  const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) return []
-  const me = auth.user.id
+  const user = await authUser()
+  if (!user) return []
+  const me = user.id
 
   const [{ data, error }, { data: blocks }] = await Promise.all([
-    orLegacy((legacy) =>
-      supabase
-        .from("threads")
-        // The customer's name is on the thread, not joined from `accounts`: that
-        // row carries their phone number and a thread does not entitle anyone to it.
-        .select(`
-          id, customer_id, pro_id, booking_id, customer_name, last_message_at,${legacy ? "" : " chat_status,"}
-          pro:pros!threads_pro_id_fkey (slug, display_name, avatar_path),
-          messages (id, sender_id, body, image_paths, read_at, created_at)
-        `)
-        .order("last_message_at", { ascending: false }),
-    ),
-    supabase.from("user_blocks").select("blocked").eq("blocker", me),
+    orLegacy((legacy) => readPages(() => inboxQuery(supabase.from("threads"), me, !legacy), ["-last_message_at", "id"])),
+    readPages(() => supabase.from("user_blocks").select("blocked").eq("blocker", me), ["blocked"]),
   ])
   if (error) {
     console.error("listThreads failed:", error.message)
@@ -80,10 +71,6 @@ export async function listThreads(): Promise<ThreadSummary[]> {
     .map((t) => {
       const iAmPro = t.pro_id === me
       const pro = one(t.pro)
-      const messages = [...((t.messages ?? []) as Record<string, unknown>[])].sort((a, b) =>
-        String(a.created_at).localeCompare(String(b.created_at)),
-      )
-      const last = messages.at(-1)
       return {
         id: t.id,
         otherId: iAmPro ? t.customer_id : t.pro_id,
@@ -91,13 +78,9 @@ export async function listThreads(): Promise<ThreadSummary[]> {
         otherAvatar: (iAmPro ? null : pro.avatar_path) as string | null,
         proSlug: String(pro.slug ?? ""),
         bookingId: t.booking_id,
-        lastMessage: last
-          ? isLocationBody(String(last.body ?? ""))
-            ? LOCATION_PREVIEW
-            : String(last.body || "") || (Array.isArray(last.image_paths) && last.image_paths.length ? "Đã gửi ảnh" : "")
-          : "",
+        lastMessage: inboxPreview(t.latest),
         lastMessageAt: t.last_message_at,
-        unread: messages.filter((m) => m.sender_id !== me && !m.read_at).length,
+        unread: t.unread?.[0]?.count ?? 0,
         iAmPro,
         chatStatus: statusOf(t, legacyStatus),
       }
@@ -106,37 +89,27 @@ export async function listThreads(): Promise<ThreadSummary[]> {
     .filter((t) => t.lastMessage !== "" && !blocked.has(t.otherId))
 }
 
-export async function listMessages(threadId: string): Promise<ChatMessage[]> {
+export async function listMessages(threadId: string, before?: ChatCursor): Promise<ChatPage<ChatMessage>> {
   const supabase = await supabaseServer()
-  const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) return []
-  // lat/lng come with 20261015100000_chat_location.sql.
-  const { data: rows, error } = await orLegacy((legacy) =>
-    supabase
-      .from("messages")
-      .select(`id, sender_id, body, image_paths, created_at${legacy ? "" : ", lat, lng"}`)
-      .eq("thread_id", threadId)
-      .order("created_at"),
-  )
-  if (error) {
-    console.error("listMessages failed:", error.message)
-    return []
-  }
-  const data = (rows ?? []) as unknown as Row[]
-  const paths = data.flatMap((m) => ((m.image_paths ?? []) as string[]).filter((path) => !path.startsWith("http")))
-  const { data: signed } = paths.length
-    ? await supabaseAdmin().storage.from("chat").createSignedUrls(paths, 5 * 60)
-    : { data: [] }
-  const urls = new Map((signed ?? []).map((item) => [item.path, item.signedUrl]))
+  const user = await authUser()
+  if (!user) return { messages: [], hasOlder: false }
+  const { messages: data, hasOlder } = await messagePage((columns) => supabase.from("messages").select(columns).eq("thread_id", threadId), before)
+  const paths = data.flatMap((m) => m.image_paths)
+  let admin: ReturnType<typeof supabaseAdmin> | undefined
+  const urls = await signChatImages(paths, (batch) => {
+    admin ??= supabaseAdmin()
+    return admin.storage.from("chat").createSignedUrls(batch, 5 * 60)
+  })
 
-  return data.map((m) => ({
+  const messages = data.map((m) => ({
     id: m.id,
-    mine: m.sender_id === auth.user.id,
+    mine: m.sender_id === user.id,
     body: m.body ?? "",
-    images: ((m.image_paths ?? []) as string[]).map((path) => (path.startsWith("http") ? path : urls.get(path))).filter(Boolean) as string[],
+    images: m.image_paths.map((path) => (path.startsWith("http") ? path : urls.get(path))).filter((url): url is string => Boolean(url)),
     point: typeof m.lat === "number" && typeof m.lng === "number" ? { lat: m.lat, lng: m.lng } : null,
     createdAt: m.created_at,
   }))
+  return { messages, hasOlder }
 }
 
 export interface ThreadHeader {
@@ -182,8 +155,8 @@ function statusOf(row: Row, legacy: Map<string, ChatStatus> | null): ChatStatus 
 /** Who the caller is talking to, and until when, for the conversation header. */
 export async function threadHeader(threadId: string): Promise<ThreadHeader | null> {
   const supabase = await supabaseServer()
-  const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) return null
+  const user = await authUser()
+  if (!user) return null
   // chat_status is computed by the database (a PostgREST computed field), and
   // missing until the match-then-chat migration is in.
   const { data } = await orLegacy((legacy) =>
@@ -199,7 +172,7 @@ export async function threadHeader(threadId: string): Promise<ThreadHeader | nul
   )
   if (!data) return null
   const row = data as unknown as Row
-  const iAmPro = row.pro_id === auth.user.id
+  const iAmPro = row.pro_id === user.id
   const pro = one(row.pro)
   return {
     name: String((iAmPro ? row.customer_name : pro.display_name) ?? "Người dùng"),
@@ -282,7 +255,8 @@ export async function customerHistory(threadId: string): Promise<{ withMe: numbe
   return row ? { withMe: row.with_me, overall: row.overall } : null
 }
 
-export async function markThreadRead(threadId: string): Promise<void> {
+export async function markThreadRead(threadId: string, messageId: string): Promise<boolean> {
   const supabase = await supabaseServer()
-  await supabase.rpc("mark_thread_read", { p_thread: threadId })
+  const { error } = await supabase.rpc("mark_thread_read_through", { p_thread: threadId, p_message: messageId })
+  return !error
 }

@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto"
 import * as SecureStore from "expo-secure-store"
-import { VIDEO_MAX_BYTES, VIDEO_MAX_MB, VIDEO_MAX_SECONDS, stripVideoLocation } from "@/shared"
+import { VIDEO_MAX_BYTES, VIDEO_MAX_MB, VIDEO_MAX_SECONDS, stripVideoLocationInPlace } from "@/shared"
 import { rpc, rpcOptional, supabase, type OptionalResult, type Result, type Row } from "./supabase"
 import { reencodePhoto } from "./works"
 
@@ -80,17 +80,17 @@ export async function uploadEvidence(uid: string, media: PickedMedia): Promise<s
     const jpeg = await reencodePhoto(media.uri, media.width, media.height)
     const body = await (await fetch(jpeg)).arrayBuffer()
     const path = `${uid}/${Crypto.randomUUID()}.jpg`
-    const { error } = await supabase.storage.from("evidence").upload(path, body, { contentType: "image/jpeg", upsert: false })
+    const { error } = await supabase.storage.from("evidence").upload(path, body, { contentType: "image/jpeg", cacheControl: "0", upsert: false })
     if (error) throw new Error("Tải ảnh lên không thành công, thử lại nhé.")
     return path
   }
   if (media.duration && media.duration / 1000 > VIDEO_MAX_SECONDS + 0.5) throw new Error(`Clip dài tối đa ${VIDEO_MAX_SECONDS} giây.`)
   const raw = await (await fetch(media.uri)).arrayBuffer()
   if (raw.byteLength > VIDEO_MAX_BYTES) throw new Error(`Clip quá ${VIDEO_MAX_MB} MB. Cắt ngắn hoặc quay ở 1080p nhé.`)
-  const { buffer } = stripVideoLocation(raw)
+  const { buffer } = stripVideoLocationInPlace(raw)
   const mov = media.uri.toLowerCase().endsWith(".mov")
   const path = `${uid}/${Crypto.randomUUID()}.${mov ? "mov" : "mp4"}`
-  const { error } = await supabase.storage.from("evidence").upload(path, buffer, { contentType: mov ? "video/quicktime" : "video/mp4", upsert: false })
+  const { error } = await supabase.storage.from("evidence").upload(path, buffer, { contentType: mov ? "video/quicktime" : "video/mp4", cacheControl: "0", upsert: false })
   if (error) throw new Error("Tải clip lên không thành công. Kiểm tra mạng rồi thử lại nhé.")
   return path
 }

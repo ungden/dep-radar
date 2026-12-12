@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { followUpDue, followUpMessage, type FollowUpFacts } from "@/lib/ai/followups"
-import { IDENTITY_REQUIRED_FOR_PARTNERS } from "@/lib/launch"
+import * as launch from "@/lib/launch"
 import { RULE_REASONS, combineProfileDecision, hasContactInfo, profileRuleProblems, type ProfileFacts } from "@/lib/ai/rules"
 import {
   VerdictError,
@@ -26,7 +26,12 @@ const complete: ProfileFacts = {
   bannedWords: false,
 }
 
+// The shipped switch is a literal. Exercise both states without changing it.
+const switches: { readonly IDENTITY_REQUIRED_FOR_PARTNERS: boolean } = launch
+
 describe("profile rules", () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
   it("passes a complete profile", () => {
     expect(profileRuleProblems(complete)).toEqual([])
   })
@@ -36,11 +41,14 @@ describe("profile rules", () => {
     expect(problems).toEqual([RULE_REASONS.noService, RULE_REASONS.noHours, RULE_REASONS.noWork, RULE_REASONS.noName])
   })
 
-  it.runIf(!IDENTITY_REQUIRED_FOR_PARTNERS)("does not ask for identity while verification is held back", () => {
+  it("does not ask for identity while verification is held back", () => {
+    vi.spyOn(switches, "IDENTITY_REQUIRED_FOR_PARTNERS", "get").mockReturnValue(false)
     expect(profileRuleProblems({ ...complete, identityStatus: "none" })).toEqual([])
+    expect(profileRuleProblems({ ...complete, categories: ["model-photo"], identityStatus: "none" })).toEqual([RULE_REASONS.modelIdentity])
   })
 
-  it.runIf(IDENTITY_REQUIRED_FOR_PARTNERS)("asks every partner to verify their identity before going live", () => {
+  it("asks every partner to verify their identity when required", () => {
+    vi.spyOn(switches, "IDENTITY_REQUIRED_FOR_PARTNERS", "get").mockReturnValue(true)
     // IDENTITY_REQUIRED_FOR_PARTNERS (lib/launch.ts): one reason, whatever the trade.
     expect(profileRuleProblems({ ...complete, identityStatus: "none" })).toEqual([RULE_REASONS.identity])
     expect(profileRuleProblems({ ...complete, identityStatus: "pending" })).toEqual([RULE_REASONS.identity])

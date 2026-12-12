@@ -37,6 +37,9 @@ describe("newPasswordProblem", () => {
   it("caps the length at what bcrypt reads", () => {
     expect(newPasswordProblem("a".repeat(72) + "1")).toMatch(/tối đa 72/)
     expect(newPasswordProblem("a1".repeat(36))).toBeNull()
+    expect(newPasswordProblem("ệ".repeat(24))).toBeNull()
+    expect(newPasswordProblem("ệ".repeat(24) + "1")).toMatch(/72 byte/)
+    expect(newPasswordProblem("😊".repeat(19))).toMatch(/72 byte/)
   })
 })
 

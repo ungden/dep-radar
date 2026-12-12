@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { stripVideoLocation } from "@/lib/video-meta"
+import { stripVideoLocation, stripVideoLocationInPlace } from "@/lib/video-meta"
 
 const enc = (s: string) => [...s].map((c) => c.charCodeAt(0))
 const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
@@ -37,6 +37,17 @@ describe("stripVideoLocation", () => {
     expect(removed).toBe(2)
     expect(buffer.byteLength).toBe(input.byteLength)
     expect(latin1(buffer)).not.toContain("+21.0285")
+  })
+
+  it("can sanitize the upload buffer without copying or modifying the source file", () => {
+    const original = sampleClip()
+    const copy = stripVideoLocation(original)
+    expect(latin1(original)).toContain(COORDS)
+    const owned = original.slice(0)
+    const result = stripVideoLocationInPlace(owned)
+    expect(result.buffer).toBe(owned)
+    expect(result.removed).toBe(2)
+    expect(new Uint8Array(owned)).toEqual(new Uint8Array(copy.buffer))
   })
 
   it("leaves everything else byte for byte", () => {

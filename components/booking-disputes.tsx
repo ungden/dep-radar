@@ -3,7 +3,9 @@
 import * as React from "react"
 import { CalendarClock, CheckCircle2, Plus } from "lucide-react"
 import { ReferenceGallery } from "@/components/reference-photos"
-import { bookingTimes, useNow } from "@/components/booking-extras"
+import { proDisputeUntil } from "@/lib/booking-actions"
+import { useNow } from "@/lib/clock"
+import { bookingTimes } from "@/components/booking-extras"
 import { ShowPaymentQr } from "@/components/payout"
 import { Button, Card, inputClass } from "@/components/ui"
 import { actions, useAct } from "@/lib/client-actions"
@@ -34,7 +36,7 @@ export function PaymentReceipt({ booking, isPro }: { booking: Booking; isPro: bo
     return (
       <p className="flex items-center gap-2 rounded-xl bg-success-soft px-3.5 py-2.5 text-meta text-success">
         <CheckCircle2 className="size-4 shrink-0" />
-        {isPro ? "Bạn" : booking.proName} đã xác nhận nhận tiền lúc {at(booking.paidAt)}.
+        {booking.paymentMethod === "online" ? "Hệ thống đã nhận tiền qua QR" : `${isPro ? "Bạn" : booking.proName} đã xác nhận nhận tiền`} lúc {at(booking.paidAt)}.
       </p>
     )
   }
@@ -70,8 +72,8 @@ export function ProNoShowDispute({ booking }: { booking: Booking }) {
   const [reason, setReason] = React.useState("")
   const [sent, setSent] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
-  if (booking.status !== "cancelled" || booking.cancelReason !== "Người làm không đến" || !booking.cancelledAt) return null
-  const until = Date.parse(booking.cancelledAt) + 24 * 3_600_000
+  const until = proDisputeUntil(booking)
+  if (until === null) return null
   if (sent) return <p className="text-center text-meta text-muted">Đã gửi khiếu nại. 360dep sẽ xem xét và báo kết quả cho bạn.</p>
   if (now > until) return null
   return (
@@ -219,6 +221,7 @@ export function AddOnServices({ booking }: { booking: Booking }) {
 export function ProposeNewTime({ booking, label = "Đề nghị đổi giờ" }: { booking: Booking; label?: string }) {
   const act = useAct()
   const [open, setOpen] = React.useState(false)
+  const today = todayISO(useNow())
   const [date, setDate] = React.useState(booking.date)
   const [time, setTime] = React.useState(booking.time)
   const [error, setError] = React.useState<string | null>(null)
@@ -234,7 +237,7 @@ export function ProposeNewTime({ booking, label = "Đề nghị đổi giờ" }:
       <p className="text-body font-semibold">Đề nghị giờ khác</p>
       <p className="text-label text-muted">Bên kia đồng ý thì lịch mới đổi; giá và phụ phí giữ nguyên. Giờ mới phải nằm trong giờ làm và còn trống.</p>
       <div className="grid grid-cols-2 gap-2">
-        <input type="date" aria-label="Ngày mới" className={cn(inputClass, "text-body")} value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} />
+        <input type="date" aria-label="Ngày mới" className={cn(inputClass, "text-body")} value={date} min={today} onChange={(e) => setDate(e.target.value)} />
         <input type="time" aria-label="Giờ mới" step={1800} className={cn(inputClass, "text-body")} value={time} onChange={(e) => setTime(e.target.value)} />
       </div>
       {error && <p className="text-meta text-danger">{error}</p>}

@@ -71,9 +71,15 @@ export function searchHelp<T extends Searchable>(entries: T[], query: string, li
     .map((s) => s.entry)
 }
 
-/** Phone numbers and e-mail addresses out of a question before it is stored. */
-export function maskPersonal(text: string): string {
+/** Redact common identifiers before a question reaches the model or the staff log. */
+export function maskPersonal(text: string, publicPhone?: string): string {
   return text
-    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]")
-    .replace(/(?:\+?84|0)(?:[\s.-]?\d){8,10}/g, "[số điện thoại]")
+    .replace(/[\p{L}\p{M}\d._+-]+@(?:[\p{L}\d-]+\.)+[\p{L}]{2,}/gu, "[email]")
+    .replace(/(\bOTP\b\s*(?:là|la)?\s*[:=]?\s*)\d(?:[ .-]?\d){3,7}(?!\d)/gi, "$1[đã ẩn]")
+    .replace(/((?:CCCD|CMND|STK|số tài khoản|số thẻ)\s*(?:là|la)?\s*[:=]?\s*)\d(?:[ .-]?\d){5,}/gi, "$1[đã ẩn]")
+    // Long card/ID numbers can start with 0. Mask them in full before matching phones.
+    .replace(/\d{12,}/g, "[đã ẩn]")
+    .replace(/(?:\+?84|0084|0)(?:[\s.()-]*\d){8,10}/g, (phone) =>
+      phone.replace(/\D/g, "") === publicPhone ? phone : "[số điện thoại]",
+    )
 }

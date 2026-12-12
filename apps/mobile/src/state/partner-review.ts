@@ -8,7 +8,7 @@ import { supabase } from "@/data/supabase"
  * approved / changes_requested / rejected. Re-read when the screen gains focus.
  */
 export function usePartnerReview(uid: string | null) {
-  const [review, setReview] = React.useState<{ status: string; note: string } | null>(null)
+  const [review, setReview] = React.useState<{ uid: string; status: string; note: string } | null>(null)
   useFocusEffect(
     React.useCallback(() => {
       if (!uid) return
@@ -19,12 +19,12 @@ export function usePartnerReview(uid: string | null) {
         .eq("id", uid)
         .maybeSingle()
         .then(({ data }) => {
-          if (live && data) setReview({ status: String(data.review_status ?? ""), note: String(data.review_note ?? "") })
+          if (live && data) setReview({ uid, status: String(data.review_status ?? ""), note: String(data.review_note ?? "") })
         })
       return () => {
         live = false
       }
     }, [uid]),
   )
-  return review
+  return review?.uid === uid ? review : null
 }

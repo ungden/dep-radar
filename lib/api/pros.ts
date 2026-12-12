@@ -1,3 +1,4 @@
+import { catalogOrder, readPages } from "@/lib/read-pages"
 import { readStudioBookingOpen } from "./booking-features"
 import { cache } from "react"
 import { backendEnabled } from "@/lib/supabase/env"
@@ -30,11 +31,14 @@ const WORK_WITH_PRO = `
 export async function listPros(filter: { city?: string; category?: string } = {}): Promise<ProSummary[]> {
   if (!backendEnabled) return []
   const supabase = await supabaseServer()
-  let query = supabase.from("pros").select(PRO_PUBLIC).eq("published", true).is("suspended_at", null)
-  if (!(await readStudioBookingOpen())) query = query.eq("home_service", true)
-  if (filter.city) query = query.eq("city", filter.city)
-  if (filter.category) query = query.contains("categories", [filter.category])
-  const { data, error } = await query
+  const studioOpen = await readStudioBookingOpen()
+  const { data, error } = await readPages(() => {
+    let query = supabase.from("pros").select(PRO_PUBLIC).eq("published", true).is("suspended_at", null)
+    if (!studioOpen) query = query.eq("home_service", true)
+    if (filter.city) query = query.eq("city", filter.city)
+    if (filter.category) query = query.contains("categories", [filter.category])
+    return query
+  }, catalogOrder.pros)
   if (error) throw error
   return (data ?? []).map((row) => toProSummary(row as never))
 }
@@ -64,8 +68,8 @@ export async function listProServices(proId: string): Promise<ListedService[]> {
   if (!backendEnabled) return []
   const supabase = await supabaseServer()
   const [{ data: services, error: e1 }, { data: prices, error: e2 }] = await Promise.all([
-    supabase.from("pro_services").select("template_id, active").eq("pro_id", proId),
-    supabase.from("pro_service_prices").select("template_id, variant_id, price").eq("pro_id", proId),
+    readPages(() => supabase.from("pro_services").select("template_id, active").eq("pro_id", proId), ["template_id"]),
+    readPages(() => supabase.from("pro_service_prices").select("template_id, variant_id, price").eq("pro_id", proId), ["template_id", "variant_id"]),
   ])
   if (e1) throw e1
   if (e2) throw e2
@@ -81,13 +85,13 @@ export async function listProServices(proId: string): Promise<ListedService[]> {
 export async function listWorks(filter: { proId?: string; category?: string; limit?: number } = {}): Promise<WorkItem[]> {
   if (!backendEnabled) return []
   const supabase = await supabaseServer()
-  let query = supabase.from("works").select(WORK_WITH_PRO)
-    .eq("pros.published", true)
-    .is("pros.suspended_at", null)
-    .order("sort_order")
-  if (filter.proId) query = query.eq("pro_id", filter.proId)
-  if (filter.limit) query = query.limit(filter.limit)
-  const { data, error } = await query
+  const { data, error } = await readPages(() => {
+    const query = supabase.from("works").select(WORK_WITH_PRO)
+      .is("hidden_at", null)
+      .eq("pros.published", true)
+      .is("pros.suspended_at", null)
+    return filter.proId ? query.eq("pro_id", filter.proId) : query
+  }, catalogOrder.works, filter.limit)
   if (error) throw error
   const items = (data ?? []).map((row) => toWorkItem(row as never))
   return filter.category ? items.filter((w) => w.category === filter.category) : items
@@ -98,7 +102,7 @@ export async function listReviews(proId: string): Promise<ReviewItem[]> {
   const supabase = await supabaseServer()
   // A blind review is readable by its own author, but it is not public yet;
   // before the review rules migration there is no such thing.
-  const { data, error } = await orLegacy((legacy) => {
+  const { data, error } = await orLegacy((legacy) => readPages(() => {
     const query = supabase
       .from("reviews")
       // No join: `bookings` is private, so joining it would hide every review
@@ -106,8 +110,8 @@ export async function listReviews(proId: string): Promise<ReviewItem[]> {
       .select("booking_id, pro_id, author_name, service_label, rating, tags, body, photo_paths, reply, created_at")
       .eq("pro_id", proId)
       .is("hidden_at", null)
-    return (legacy ? query : query.not("published_at", "is", null)).order("created_at", { ascending: false })
-  })
+    return legacy ? query : query.not("published_at", "is", null)
+  }, catalogOrder.reviews))
   if (error) throw error
   return (data ?? []).map((row) => toReviewItem(row as never))
 }
@@ -174,6 +178,7 @@ export const getWorkBySlug = cache(async function getWorkBySlug(slug: string) {
       "id, slug, title, description, image_paths, kind, pros!works_pro_id_fkey!inner (slug, display_name, title, published, suspended_at)",
     )
     .eq("slug", slug)
+    .is("hidden_at", null)
     .eq("pros.published", true)
     .is("pros.suspended_at", null)
     .maybeSingle()
@@ -197,12 +202,13 @@ export async function listPublishedSlugs() {
   if (!backendEnabled) return { pros: [], works: [], offered: new Set<string>() }
   const supabase = await supabaseServer()
   const [pros, works] = await Promise.all([
-    supabase.from("pros").select("slug, city, categories").eq("published", true).is("suspended_at", null),
-    supabase
+    readPages(() => supabase.from("pros").select("slug, city, categories").eq("published", true).is("suspended_at", null), ["slug"]),
+    readPages(() => supabase
       .from("works")
       .select("slug, pros!works_pro_id_fkey!inner (published, suspended_at)")
+      .is("hidden_at", null)
       .eq("pros.published", true)
-      .is("pros.suspended_at", null),
+      .is("pros.suspended_at", null), ["slug"]),
   ])
   return {
     pros: (pros.data ?? []).map((p) => p.slug),
