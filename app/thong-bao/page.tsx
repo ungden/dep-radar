@@ -57,7 +57,7 @@ export default async function NotificationsPage() {
           <EmptyState
             icon={<BellOff className="size-6" />}
             title="Chưa có thông báo nào"
-            text="Nhắc lịch hẹn, người làm nhận lịch và việc mới sẽ hiện ở đây."
+            text="Nhắc lịch hẹn, Artist nhận lịch và việc mới sẽ hiện ở đây."
           />
         ) : (
           <ul className="space-y-2">

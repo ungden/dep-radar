@@ -72,7 +72,7 @@ async function passwordAttempt(client: AuthClient, email: string, password: stri
     case "invalid_credentials":
       return { ok: false, status: 401, error: MESSAGES.wrong }
     case "not_confirmed":
-      return { ok: false, status: 401, error: "Email này chưa được xác nhận. Mở thư 360dep đã gửi và bấm link xác nhận." }
+      return { ok: false, status: 401, error: "Email này chưa được xác nhận. Mở thư 360đẹp đã gửi và bấm link xác nhận." }
     case "rate_limited":
       return { ok: false, status: 429, error: MESSAGES.tooMany }
     default:
@@ -201,6 +201,6 @@ export async function requestPasswordReset(identifier: string): Promise<ResetOut
     sent: true,
     masked,
     // Supabase does not say whether an address has an account, so neither can we.
-    message: known ? `Đã gửi link đặt lại mật khẩu tới ${masked}.` : `Nếu ${masked} có tài khoản 360dep, link đặt lại mật khẩu đã được gửi tới đó.`,
+    message: known ? `Đã gửi link đặt lại mật khẩu tới ${masked}.` : `Nếu ${masked} có tài khoản 360đẹp, link đặt lại mật khẩu đã được gửi tới đó.`,
   }
 }

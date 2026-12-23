@@ -222,7 +222,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {isPro && (
       <header className="sticky top-0 z-40 hidden border-b border-line bg-[rgb(255_253_250/0.92)] backdrop-blur-md md:block">
         <div className="mx-auto flex h-[68px] max-w-[1200px] items-center gap-6 px-6">
-          <Link href={isPro ? "/studio" : "/"} aria-label={isPro ? "360dep Đối tác" : "360dep"} className="flex shrink-0 items-center gap-2">
+          <Link href={isPro ? "/studio" : "/"} aria-label={isPro ? "360đẹp Đối tác" : "360dep"} className="flex shrink-0 items-center gap-2">
             <Logo />
             {isPro && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-label font-semibold text-accent-dark">Đối tác</span>}
           </Link>
@@ -321,7 +321,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <li key={item.href} className="flex items-center justify-center">
                     <Link
                       href={item.href} prefetch={item.href === "/bookings" ? false : undefined}
-                      aria-label={isPro ? "Đăng tác phẩm hoặc tuyển mẫu" : "Đăng yêu cầu"}
+                      aria-label={isPro ? "Đăng tác phẩm" : "Đăng yêu cầu"}
                       aria-current={active ? "page" : undefined}
                       className="flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center text-[11.5px] font-bold text-ink"
                     >

@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next"
 /** What a phone uses when 360đẹp is added to the home screen. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "360đẹp · Đặt làm đẹp, chụp ảnh, người mẫu",
+    name: "360đẹp · Đặt làm đẹp và chụp ảnh",
     short_name: "360đẹp",
-    description: "Đặt thợ nail, makeup, chăm sóc da, người chụp ảnh và người mẫu gần bạn. Giá niêm yết, đặt lịch nhanh.",
+    description: "Đặt Artist makeup, nail, chăm sóc da và chụp ảnh gần bạn. Giá niêm yết, đặt lịch nhanh.",
     lang: "vi",
     start_url: "/",
     display: "standalone",

@@ -39,7 +39,7 @@ import { distanceToCustomer, fromPrice, proView, reviewsOf, servicesOf, useApp, 
 import { personWord, tradesOf } from "@/lib/trade"
 import type { CategoryId, ModelProfile, Pro, Work } from "@/lib/types"
 import { showsAverage } from "@/lib/connection"
-import { isSpa } from "@/lib/launch"
+import { IDENTITY_VERIFICATION_OPEN, isSpa } from "@/lib/launch"
 import { SPA, SPA_TINT, hoursSummary, openState, spaAmenities, spaDirectionsLink, spaPhoto } from "@/lib/spa"
 import { cn, formatPrice, formatResponseTime, parseISODate } from "@/lib/utils"
 
@@ -267,7 +267,7 @@ function ListedProfile({ pro }: { pro: Pro }) {
                   </div>
                 )}
                 <div className="mt-3 flex items-center gap-3">
-                  <p className="flex-1 text-meta text-muted">Chỉ khách đã hoàn thành lịch hẹn qua 360dep mới đánh giá được.</p>
+                  <p className="flex-1 text-meta text-muted">Chỉ khách đã hoàn thành lịch hẹn qua 360đẹp mới đánh giá được.</p>
                   {reviews.some((r) => r.photo) && (
                     <Chip active={withPhotos} onClick={() => setWithPhotos((v) => !v)}>
                       Có ảnh
@@ -410,7 +410,7 @@ function Stats({ pro, onReviews }: { pro: Pro; onReviews: () => void }) {
         <p className="text-meta text-ink-soft">phản hồi</p>
       </li>,
     )
-  if (!items.length) return <p className="mt-4 text-body text-ink-soft">Mới trên 360dep, chưa có lịch hẹn hay đánh giá nào.</p>
+  if (!items.length) return <p className="mt-4 text-body text-ink-soft">Mới trên 360đẹp, chưa có lịch hẹn hay đánh giá nào.</p>
   return <ul className="mt-5 flex gap-8 md:gap-12">{items}</ul>
 }
 
@@ -450,7 +450,7 @@ function Portfolio({ works, initial }: { works: Work[]; initial: CategoryId | nu
               onClick={() => setChosen(a.category)}
               className={cn(
                 "relative inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-meta font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
-                active ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+                active ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-ink",
               )}
             >
               {categoryLabel(a.category)}
@@ -621,7 +621,7 @@ function About({ pro }: { pro: Pro }) {
           <li className="flex items-start gap-2.5">
             <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted" />
             {pro.yearsExp > 0 ? `${pro.yearsExp} năm kinh nghiệm · ` : ""}
-            Trên 360dep từ tháng {joined.getUTCMonth() + 1}/{joined.getUTCFullYear()}
+            Trên 360đẹp từ tháng {joined.getUTCMonth() + 1}/{joined.getUTCFullYear()}
           </li>
         </ul>
       </AboutSection>
@@ -640,8 +640,10 @@ function About({ pro }: { pro: Pro }) {
       <AboutSection title="Xác minh">
         <p className="text-body text-ink-soft">
           {pro.identity === "verified"
-            ? "360dep đã đối chiếu ảnh CCCD với ảnh chân dung của người này."
-            : "Chưa xác minh danh tính với 360dep."}
+            ? "360đẹp đã đối chiếu ảnh CCCD với ảnh chân dung của người này."
+            : IDENTITY_VERIFICATION_OPEN
+              ? "Chưa xác minh danh tính với 360đẹp."
+              : "360đẹp đã xem và duyệt hồ sơ này trước khi hiện công khai. Việc đối chiếu CCCD sẽ mở sau."}
         </p>
       </AboutSection>
     </div>
@@ -728,7 +730,7 @@ function ModelCard({ model }: { model: ModelProfile }) {
           </div>
         )}
       </div>
-      <p className="mt-2 text-meta text-muted">360dep không thu thập số đo cơ thể của mẫu.</p>
+      <p className="mt-2 text-meta text-muted">360đẹp không thu thập số đo cơ thể của mẫu.</p>
     </AboutSection>
   )
 }

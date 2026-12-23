@@ -8,10 +8,10 @@ import { ChevronRight, Leaf, RotateCcw, X } from "lucide-react"
 import { bookingImage } from "@/components/booking-card"
 import { DataUnavailable } from "@/components/data-unavailable"
 import { MobileLinks } from "@/components/mobile-links"
-import { CategoryBubble } from "@/components/shop"
+import { CategoryBubble, IllustrationBadge } from "@/components/shop"
 import { DEMO_DATA_LIVE, isSpa } from "@/lib/launch"
 import { SPA, SPA_RING_INDEX, SPA_TINT, spaPhoto } from "@/lib/spa"
-import { CATEGORIES } from "@/lib/catalog"
+import { OPEN_CATEGORIES } from "@/lib/catalog"
 import { categoryPhoto } from "@/lib/design/photos"
 import { priorityFirst } from "@/lib/discovery"
 import { categoryRow, serviceOffers } from "@/lib/offers"
@@ -38,7 +38,7 @@ export function HomeView() {
     () => serviceOffers({ studioBookingOpen, pros: artists, proServices: state.proServices, works: state.works, city, vertical: "all" }),
     [artists, state.proServices, state.works, city, studioBookingOpen],
   )
-  const rail = priorityFirst(categoryRow(CATEGORIES, offers, "all", CATEGORIES.length + 1).ordered)
+  const rail = priorityFirst(categoryRow(OPEN_CATEGORIES, offers, "all", OPEN_CATEGORIES.length + 1).ordered)
   const [following, setFollowing] = React.useState(false)
   const [limit, setLimit] = React.useState(8)
   const feed = React.useMemo(() => marketplaceFeed({
@@ -50,8 +50,8 @@ export function HomeView() {
     <div className="roomy pt-5 md:pt-10">
       {DEMO_DATA_LIVE && <DemoNotice />}
 
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-        <h1 className="text-[32px] font-bold leading-[1.14] tracking-[-0.03em] md:text-[46px]">
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between xl:gap-10">
+        <h1 className="text-[32px] font-bold leading-[1.14] tracking-[-0.03em] md:text-[46px] xl:shrink-0">
           Làm đẹp tại nhà, <br />
           đúng giờ, giá rõ
         </h1>
@@ -59,7 +59,7 @@ export function HomeView() {
           {rail.map((c, i) => (
             <React.Fragment key={c.id}>
               {spas.length && i === SPA_RING_INDEX ? <SpaBubble photo={state.works.find((w) => spas.some((s) => s.id === w.proId))?.images[0] ?? spaPhoto(0)} /> : null}
-              <CategoryBubble category={c} photo={photoOf(c.id)} href={`/search?category=${c.id}`} className={cn(i >= (spas.length ? RAIL_WIDE - 1 : RAIL_WIDE) && "lg:hidden")} />
+              <CategoryBubble category={c} photo={photoOf(c.id)} href={`/search?category=${c.id}`} className={cn(i >= (spas.length ? RAIL_WIDE - 1 : RAIL_WIDE) && "md:hidden")} />
             </React.Fragment>
           ))}
           <Link href="/search" className="group flex w-[84px] shrink-0 flex-col items-center gap-2 md:w-[100px]">
@@ -76,8 +76,8 @@ export function HomeView() {
           <span><strong className="block text-accent-dark">{requestCopy.vi.title}</strong><span className="block text-meta text-ink-soft">{requestCopy.vi.summary}</span></span>
           <ChevronRight className="size-4 text-accent-dark" aria-hidden />
         </Link>
-        <div className="flex flex-wrap gap-1.5">
-          {REQUEST_GOALS.map((g) => <Link key={g.templateId} href={`/dat-lich?service=${g.templateId}&variant=${g.variantId}`} className="inline-flex min-h-11 items-center rounded-full bg-surface px-3 text-meta font-semibold text-accent-dark">{g.label}</Link>)}
+        <div className="grid w-full grid-cols-3 gap-1.5 md:flex md:w-auto">
+          {REQUEST_GOALS.map((g) => <Link key={g.templateId} href={`/dat-lich?service=${g.templateId}&variant=${g.variantId}`} className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-surface px-1 text-[13px] font-semibold text-accent-dark min-[375px]:text-[14px] md:px-3 md:text-meta">{g.label}</Link>)}
         </div>
       </section>
       <section aria-labelledby="danh-cho-ban" className="mt-6 md:mt-9">
@@ -95,8 +95,9 @@ export function HomeView() {
               const href = work ? `/works/${work.id}?variant=${option.variant.id}` : `/pros/${pro.id}?service=${template.id}&variant=${option.variant.id}&tab=services`
               return <Link key={id} prefetch={false} href={href} className="group min-w-0 rounded-[var(--radius-md)]">
                 <span className="relative flex aspect-[5/4] items-center justify-center overflow-hidden rounded-[var(--radius-md)] bg-accent-soft">
-                  {photo ? <Image src={photo} alt="" fill priority={i < 4} sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
-                    : <span aria-hidden className="grid size-14 place-items-center rounded-full bg-surface font-bold text-accent-dark">{pro.name.slice(0, 1)}</span>}
+                  {/* No photo of their own yet: the category's picture, and it says so (as on /pros). */}
+                  <Image src={photo ?? categoryPhoto(template.category, i)} alt="" fill priority={i < 4} sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
+                  {!photo && <IllustrationBadge className="bottom-2 left-2" />}
                 </span>
                 <span className="mt-2 block truncate text-meta font-bold">{pro.name}</span>
                 <span className="block font-semibold group-hover:underline">{template.name}</span>
@@ -107,14 +108,14 @@ export function HomeView() {
             {editorial.map((template) => <Link key={template.id} prefetch={false} href={`/dich-vu/${template.id}`} className="group min-w-0">
               <span className="relative block aspect-[5/4] overflow-hidden rounded-[var(--radius-md)] bg-accent-soft">
                 <Image src={categoryPhoto(template.category, template.id === "makeup-bridal" ? 1 : template.id === "makeup-daily" ? 2 : 0)} alt="" fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
-                <span className="absolute bottom-2 left-2 rounded bg-surface px-2 py-1 text-label">Ảnh minh hoạ</span>
+                <IllustrationBadge className="bottom-2 left-2" />
               </span>
               <span className="mt-2 block font-semibold group-hover:underline">{template.name}</span>
               <span className="block text-meta text-ink-soft">Gợi ý dịch vụ</span>
               <span className="block text-meta font-bold text-accent-dark">Xem gói và gửi nhu cầu</span>
             </Link>)}
           </div>
-        ) : <p className="mt-3 text-ink-soft">{following ? "Chưa có tác phẩm từ chuyên viên bạn theo dõi." : "Chưa có dịch vụ tại khu vực này. Bạn có thể xem danh mục hoặc gửi nhu cầu."}</p>}
+        ) : <p className="mt-3 text-ink-soft">{following ? "Chưa có tác phẩm từ Artist bạn theo dõi." : "Chưa có dịch vụ tại khu vực này. Bạn có thể xem danh mục hoặc gửi nhu cầu."}</p>}
         {feed.length > limit && <button type="button" className="mt-4 min-h-11 font-semibold text-accent-dark" onClick={() => setLimit((n) => n + 12)}>Xem thêm tác phẩm</button>}
       </section>
       {spas.length ? (
@@ -131,10 +132,6 @@ export function HomeView() {
       ) : null}
 
       <Rebook />
-      <div className="mt-7 flex flex-wrap gap-5 text-meta font-semibold text-accent-dark">
-        <Link href="/dat-lich" className="inline-flex min-h-11 items-center">Gửi nhu cầu</Link>
-        <Link href="/pros" className="inline-flex min-h-11 items-center">Xem chuyên viên</Link>
-      </div>
       {/* The footer is desktop-only; on a phone these are the links it would have given. */}
       <MobileLinks className="mt-10" />
     </div>

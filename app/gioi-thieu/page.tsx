@@ -6,7 +6,7 @@ import { ReferralView } from "./referral-view"
 
 export const metadata: Metadata = {
   title: "Giới thiệu bạn bè",
-  description: "Giới thiệu bạn bè dùng 360dep: khi bạn bè dùng dịch vụ lần đầu, cả hai nhận ưu đãi.",
+  description: "Giới thiệu bạn bè dùng 360đẹp: khi bạn bè dùng dịch vụ lần đầu, cả hai nhận ưu đãi.",
   robots: { index: false, follow: false },
 }
 

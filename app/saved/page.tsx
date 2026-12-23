@@ -64,10 +64,10 @@ export default function SavedPage() {
         ) : (
           <Empty
             title="Bạn chưa theo dõi ai"
-            text="Theo dõi người làm bạn thích để tìm lại họ nhanh ở đây."
+            text="Theo dõi Artist bạn thích để tìm lại họ nhanh ở đây."
             action={
               session ? (
-                <ButtonLink href="/pros">Tìm người làm</ButtonLink>
+                <ButtonLink href="/pros">Tìm Artist</ButtonLink>
               ) : (
                 <ButtonLink href="/login?next=%2Fsaved">Đăng nhập để theo dõi</ButtonLink>
               )

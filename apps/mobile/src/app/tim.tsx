@@ -5,7 +5,8 @@ import { ScrollView, TextInput, View, useWindowDimensions } from "react-native"
 import {
   providerLocationOpen,
   CATEGORIES,
-  VERTICALS,
+  OPEN_CATEGORIES,
+  OPEN_VERTICALS,
   categoryLabel,
   getTemplate,
   getVertical,
@@ -165,7 +166,7 @@ export default function Search() {
     ...(filters.taking ? [{ key: "taking", label: "Đang nhận lịch", clear: { taking: false } }] : []),
   ]
   const hasAddress = app.me.addresses.length > 0
-  const categoryChoices = draft.vertical === "all" ? CATEGORIES : CATEGORIES.filter((c) => c.vertical === draft.vertical)
+  const categoryChoices = draft.vertical === "all" ? OPEN_CATEGORIES : OPEN_CATEGORIES.filter((c) => c.vertical === draft.vertical)
   const loading = (!app.data || app.stale) && !app.dataError && app.configured
   const count = mode === "services" ? services.length : people.length
 
@@ -338,7 +339,7 @@ export default function Search() {
         }
       >
         <Group title="Ngành">
-          {[{ id: "all" as const, label: "Tất cả" }, ...VERTICALS].map((v) => (
+          {[{ id: "all" as const, label: "Tất cả" }, ...OPEN_VERTICALS].map((v) => (
             <Chip key={v.id} label={v.label} selected={draft.vertical === v.id} onPress={() => setDraft({ ...draft, vertical: v.id, category: null })} />
           ))}
         </Group>

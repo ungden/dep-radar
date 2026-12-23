@@ -27,7 +27,7 @@ function VerifyLater() {
       </span>
       <p className="mt-4 font-semibold">Xác minh danh tính sẽ mở sau</p>
       <p className="mt-1 max-w-sm text-body text-ink-soft">
-        Bạn chưa cần làm gì. Khi mở, 360dep sẽ báo trong ứng dụng; hồ sơ, dịch vụ và tác phẩm của bạn vẫn hiện với khách bình thường.
+        Bạn chưa cần làm gì. Khi mở, 360đẹp sẽ báo trong ứng dụng; hồ sơ, dịch vụ và tác phẩm của bạn vẫn hiện với khách bình thường.
       </p>
       <ButtonLink href="/studio" className="mt-6">
         Về Studio
@@ -224,8 +224,8 @@ function VerifyFlow() {
       <label className="flex items-start gap-2.5 rounded-2xl bg-canvas p-3.5 text-meta text-ink-soft">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]" />
         <span>
-          Tôi đồng ý cho 360dep gửi ảnh CCCD và ảnh chân dung của tôi tới dịch vụ AI (Google Gemini) chỉ để xác minh danh tính, theo Nghị định 13/2023/NĐ-CP. 360dep không
-          lưu ảnh; khách hàng chỉ thấy dấu xác minh, không thấy thông tin CCCD.
+          Tôi đồng ý cho 360đẹp gửi ảnh CCCD và ảnh chân dung của tôi tới dịch vụ AI (Google Gemini) chỉ để xác minh danh tính, theo Nghị định 13/2023/NĐ-CP. Ảnh chỉ
+          được lưu kín khi cần nhân viên 360đẹp xem, và bị xoá ngay khi duyệt xong; khách hàng chỉ thấy dấu xác minh, không thấy thông tin CCCD.
         </span>
       </label>
 

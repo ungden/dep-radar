@@ -48,7 +48,7 @@ export function CastingCard({ casting, className }: { casting: Casting; classNam
       </div>
       <div className="mt-3 flex items-center gap-2 border-t border-line pt-3 text-meta">
         {pro && <Avatar name={pro.name} tone={pro.tone} src={pro.avatar} size={24} />}
-        <span className="truncate font-semibold">{pro?.name ?? "Người làm"}</span>
+        <span className="truncate font-semibold">{pro?.name ?? "Artist"}</span>
         {pro && <VerifiedMark pro={pro} className="size-3.5" />}
         <span className="ml-auto shrink-0 text-muted">{casting.status === "open" ? `Còn ${left}/${casting.slots} chỗ` : "Đã đóng"}</span>
       </div>
@@ -98,7 +98,7 @@ export function SafetyNote({ className }: { className?: string }) {
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             <li>Người tuyển không bao giờ được yêu cầu bạn chuyển tiền: không cọc, không phí hồ sơ.</li>
             <li>Mọi tin tuyển mẫu đều do người đã xác minh danh tính đăng; tin có thù lao còn cần người đăng đủ 18 tuổi.</li>
-            <li>360dep không nhận tin chụp nội y, khoả thân hay nội dung nhạy cảm.</li>
+            <li>360đẹp không nhận tin chụp nội y, khoả thân hay nội dung nhạy cảm.</li>
             <li>Gặp ở nơi công khai hoặc studio có địa chỉ; báo cho người thân lịch của bạn.</li>
           </ul>
         </div>

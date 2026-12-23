@@ -3,6 +3,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router"
 import { ScrollView, View, useWindowDimensions } from "react-native"
 import {
   CATEGORIES,
+  OPEN_CATEGORIES,
   CITIES,
   categoryRow,
   getVertical,
@@ -69,7 +70,7 @@ export default function ServiceList() {
   const [sort, setSort] = React.useState<Sort>("match")
 
   const vertical: VerticalFilter = isVertical(params.vertical) ? params.vertical : "all"
-  const scope = CATEGORIES.filter((c) => vertical === "all" || c.vertical === vertical)
+  const scope = OPEN_CATEGORIES.filter((c) => vertical === "all" || c.vertical === vertical)
 
   const offers = React.useMemo(() => {
     if (!app.data) return []

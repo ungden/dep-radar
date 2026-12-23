@@ -182,7 +182,7 @@ export function WorkDetail({ workId, initialVariant }: { workId: string; initial
                   Chọn ngày giờ · {total === null ? "" : formatPrice(total)}
                 </ButtonLink>
                 <p className="mt-3 text-meta leading-relaxed text-muted">
-                  Sau khi bạn đặt, {pro.name} nhận lịch trong app trong vòng {POLICY.confirmWithinHours} giờ; nhận rồi thì hai bên
+                  Sau khi bạn đặt, {pro.name} nhận lịch trong app, thường trong {POLICY.confirmWithinHours} giờ (đặt buổi tối thì tới sáng hôm sau); nhận rồi thì hai bên
                   nhắn tin với nhau. Phí di chuyển, nếu có, hiện rõ trước khi bạn xác nhận.
                 </p>
               </>

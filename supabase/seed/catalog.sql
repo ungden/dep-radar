@@ -1000,7 +1000,7 @@ insert into public.service_variants (template_id, id, label, duration_min, min_p
     duration_rule = excluded.duration_rule, min_quantity = excluded.min_quantity, deliverable = excluded.deliverable,
     revisions = excluded.revisions, sessions = excluded.sessions, followup_days = excluded.followup_days;
 insert into public.service_templates (id, category, name, description, includes, studio_only, on_location, deliverable, delivery_days, requires_verification, addon_only, active, sort_order, catalog_version) values (
-  'makeup-daily', 'makeup', 'Makeup nhẹ / đi làm', 'Lớp nền mỏng, tự nhiên, phù hợp đi làm, đi học, hẹn hò.', array['Makeup tự nhiên', 'Làm tóc đơn giản', 'Mỹ phẩm của chuyên viên']::text[], false, false, null, null, false, false, true, 6, 2)
+  'makeup-daily', 'makeup', 'Makeup nhẹ / đi làm', 'Lớp nền mỏng, tự nhiên, phù hợp đi làm, đi học, hẹn hò.', array['Makeup tự nhiên', 'Làm tóc đơn giản', 'Mỹ phẩm của Artist']::text[], false, false, null, null, false, false, true, 6, 2)
   on conflict (id) do update set category = excluded.category, name = excluded.name,
     description = excluded.description, includes = excluded.includes,
     studio_only = excluded.studio_only, on_location = excluded.on_location, deliverable = excluded.deliverable,
@@ -1112,7 +1112,7 @@ insert into public.service_variants (template_id, id, label, duration_min, min_p
     duration_rule = excluded.duration_rule, min_quantity = excluded.min_quantity, deliverable = excluded.deliverable,
     revisions = excluded.revisions, sessions = excluded.sessions, followup_days = excluded.followup_days;
 insert into public.service_templates (id, category, name, description, includes, studio_only, on_location, deliverable, delivery_days, requires_verification, addon_only, active, sort_order, catalog_version) values (
-  'makeup-takecare', 'makeup', 'Take care cô dâu (theo dâu)', 'Đi theo cô dâu sau khi đã makeup xong, lo phần phụ: dặm lại phấn, cầm đồ, hỗ trợ tạo dáng. Chính thợ makeup theo dâu cũng tính giá này.', array['Dặm lại phấn, son, chỉnh tóc', 'Cầm đồ, chỉnh váy giúp cô dâu', 'Hỗ trợ tạo dáng khi chụp']::text[], false, false, null, null, false, false, true, 10, 2)
+  'makeup-takecare', 'makeup', 'Take care cô dâu (theo dâu)', 'Đi theo cô dâu sau khi đã makeup xong, lo phần phụ: dặm lại phấn, cầm đồ, hỗ trợ tạo dáng. Chính Artist makeup theo dâu cũng tính giá này.', array['Dặm lại phấn, son, chỉnh tóc', 'Cầm đồ, chỉnh váy giúp cô dâu', 'Hỗ trợ tạo dáng khi chụp']::text[], false, false, null, null, false, false, true, 10, 2)
   on conflict (id) do update set category = excluded.category, name = excluded.name,
     description = excluded.description, includes = excluded.includes,
     studio_only = excluded.studio_only, on_location = excluded.on_location, deliverable = excluded.deliverable,
@@ -1560,7 +1560,7 @@ insert into public.service_variants (template_id, id, label, duration_min, min_p
     duration_rule = excluded.duration_rule, min_quantity = excluded.min_quantity, deliverable = excluded.deliverable,
     revisions = excluded.revisions, sessions = excluded.sessions, followup_days = excluded.followup_days;
 insert into public.service_templates (id, category, name, description, includes, studio_only, on_location, deliverable, delivery_days, requires_verification, addon_only, active, sort_order, catalog_version) values (
-  'hair-home-cut', 'hair', 'Cắt tóc tại nhà cho bé & người lớn tuổi', 'Thợ đến nhà cắt gọn, hợp với người ngại ra tiệm.', array['Cắt, tỉa theo yêu cầu', 'Dọn tóc vụn']::text[], false, false, null, null, false, false, true, 28, 2)
+  'hair-home-cut', 'hair', 'Cắt tóc tại nhà cho bé & người lớn tuổi', 'Artist đến nhà cắt gọn, hợp với người ngại ra tiệm.', array['Cắt, tỉa theo yêu cầu', 'Dọn tóc vụn']::text[], false, false, null, null, false, false, true, 28, 2)
   on conflict (id) do update set category = excluded.category, name = excluded.name,
     description = excluded.description, includes = excluded.includes,
     studio_only = excluded.studio_only, on_location = excluded.on_location, deliverable = excluded.deliverable,

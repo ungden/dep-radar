@@ -44,14 +44,14 @@ export function PaymentReceipt({ booking, isPro }: { booking: Booking; isPro: bo
   if (!isPro) {
     return (
       <p className="text-meta text-muted">
-        Trả tiền xong, nhờ người làm bấm “Đã nhận tiền” trong lịch hẹn để lưu xác nhận cho cả hai bên.
+        Trả tiền xong, nhờ Artist bấm “Đã nhận tiền” trong lịch hẹn để lưu xác nhận cho cả hai bên.
       </p>
     )
   }
   return (
     <Card className="flex flex-wrap items-center gap-3 p-3.5">
-      <p className="min-w-0 flex-1 text-meta text-ink-soft">Khách đã trả đủ {formatPrice(booking.quote.total - (booking.discount ?? 0))}? Bấm để lưu xác nhận; khách được báo.</p>
-      <ShowPaymentQr proId={booking.proId} amount={booking.quote.total - (booking.discount ?? 0)} />
+      <p className="basis-full text-meta text-ink-soft sm:min-w-0 sm:flex-1 sm:basis-0">Khách đã trả đủ {formatPrice(booking.quote.total - (booking.discount ?? 0))}? Bấm để lưu xác nhận; khách được báo.</p>
+      <ShowPaymentQr amount={booking.quote.total - (booking.discount ?? 0)} />
       <Button
         size="sm"
         variant="outline"
@@ -74,7 +74,7 @@ export function ProNoShowDispute({ booking }: { booking: Booking }) {
   const [error, setError] = React.useState<string | null>(null)
   const until = proDisputeUntil(booking)
   if (until === null) return null
-  if (sent) return <p className="text-center text-meta text-muted">Đã gửi khiếu nại. 360dep sẽ xem xét và báo kết quả cho bạn.</p>
+  if (sent) return <p className="text-center text-meta text-muted">Đã gửi khiếu nại. 360đẹp sẽ xem xét và báo kết quả cho bạn.</p>
   if (now > until) return null
   return (
     <Card className="space-y-2 p-4 ring-1 ring-warning/40">
@@ -204,7 +204,7 @@ export function AddOnServices({ booking }: { booking: Booking }) {
           disabled={!pick}
           onClick={() =>
             pick &&
-            void act(() => actions.addOnBooking(booking.id, pick.templateId, pick.variantId, quantity), "Đã gửi, chờ người làm nhận").then((message) => {
+            void act(() => actions.addOnBooking(booking.id, pick.templateId, pick.variantId, quantity), "Đã gửi, chờ Artist nhận").then((message) => {
               setError(message)
               if (!message) setOpen(false)
             })

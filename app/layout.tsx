@@ -20,11 +20,11 @@ export const metadata: Metadata = {
   // "Add to Home Screen" on iPhone: the name under the icon.
   appleWebApp: { capable: true, title: "360đẹp", statusBarStyle: "default" },
   title: {
-    default: "360đẹp · Đặt người làm đẹp, chụp ảnh, người mẫu gần bạn",
+    default: "360đẹp · Makeup, nail, làm đẹp và chụp ảnh tại nhà",
     template: "%s | 360đẹp",
   },
   description:
-    "Đặt thợ nail, makeup, chăm sóc da, người chụp ảnh bằng điện thoại, quay clip ngắn và người mẫu gần bạn. Xem tác phẩm thật, giá rõ ràng, đặt lịch nhanh.",
+    "Đặt Artist makeup, nail, chăm sóc da, làm tóc, chụp ảnh và quay clip ngắn đến tận nơi. Giá niêm yết, chọn giờ và đặt lịch nhanh, khách không trả phí nền tảng.",
   icons: {
     icon: [
       { url: "/brand/favicon.svg", type: "image/svg+xml" },
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     locale: "vi_VN",
     siteName: "360đẹp",
     title: "360đẹp · Lên hình đẹp, theo cách của bạn",
-    description: "Làm đẹp, chụp ảnh và người mẫu: đặt người giỏi gần bạn.",
+    description: "Đặt Artist làm đẹp và chụp ảnh đến tận nơi, giá niêm yết.",
   },
 }
 

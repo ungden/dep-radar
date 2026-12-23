@@ -18,7 +18,7 @@ import { ConductNote } from "@/components/conduct"
 import { needsConductNote } from "@/lib/conduct"
 import { CATEGORY_TINTS } from "@/lib/design/category-icons"
 import { categoryPhoto } from "@/lib/design/photos"
-import { categoryLabel, getTemplate, serviceDuration, serviceQuantity } from "@/lib/catalog"
+import { categoryLabel, getTemplate, openCategory, serviceDuration, serviceQuantity } from "@/lib/catalog"
 import { distanceToCustomer, servicesOf, useApp, worksOf } from "@/lib/store"
 import { excludes, placeLabel } from "@/lib/trade"
 import { rankScore } from "@/lib/trust"
@@ -41,6 +41,7 @@ export function ServiceView({ templateId }: { templateId: string }) {
   const comesToYou = params.get("home") === "1"
   const proOk = (p: Pro) => (!comesToYou || (p.homeService && !template.studioOnly)) && (params.get("open") !== "1" || p.acceptingJobs) && (!IDENTITY_VERIFICATION_OPEN || params.get("verified") !== "1" || isVerified(p))
   if (!serviceLocationOpen(template, state.platform?.studioBookingOpen)) return <div className="mx-auto max-w-2xl py-12"><h1 className="text-heading font-bold">Dịch vụ này chưa mở</h1><p className="mt-3 text-body">Hiện chỉ nhận freelancer đến nhà hoặc địa điểm bạn chọn.</p><Link href="/search" className="mt-4 inline-block underline">Tìm dịch vụ làm tận nơi</Link></div>
+  if (!openCategory(template.category)) return <div className="mx-auto max-w-2xl py-12"><h1 className="text-[28px] font-bold tracking-tight">Dịch vụ này chưa mở</h1><p className="mt-3 text-body text-ink-soft">Dịch vụ người mẫu mở cùng lúc với xác minh danh tính. Bạn có thể đặt makeup, chụp ảnh và quay clip ngay bây giờ.</p><Link href="/search" className="mt-4 inline-flex min-h-11 items-center font-semibold text-accent-dark">Xem dịch vụ đang nhận</Link></div>
   if (state.catalogError) return <div className="py-8"><DataUnavailable /></div>
 
   const options = new Map<string, ReturnType<typeof listedOptions>>()
@@ -118,7 +119,7 @@ export function ServiceView({ templateId }: { templateId: string }) {
 
         <aside className="md:sticky md:top-24 md:col-start-2 md:row-span-2 md:row-start-1 md:self-start">
           <div className="rounded-[var(--radius-lg)] border border-line bg-surface p-5 shadow-[var(--shadow-soft)]">
-            <p className="text-lead font-extrabold tracking-tight">Gói đang có người nhận</p>
+            <p className="text-lead font-extrabold tracking-tight">Gói đang có Artist nhận</p>
             {availablePackages.length ? <ul className="mt-3 divide-y divide-line">
               {availablePackages.map(({ variant: v, price }) => (
                 <li key={v.id} className="space-y-2 py-4 text-body">
@@ -131,7 +132,7 @@ export function ServiceView({ templateId }: { templateId: string }) {
             </ul> : <p className="mt-2 text-meta text-ink-soft">Chưa có ai nhận gói này ở đây. Giá dưới đây là khung giá niêm yết của 360đẹp.</p>}
             <details className="mt-4 border-t border-line pt-4" open={!availablePackages.length}>
               <summary className="cursor-pointer text-meta font-bold">Khung 3 mức giá của 360đẹp</summary>
-              <p className="mt-3 text-meta text-ink-soft">Khung giá tham khảo. Người làm chọn một mức cho từng gói; mức đang nhận lịch nằm ở trên.</p>
+              <p className="mt-3 text-meta text-ink-soft">Khung giá tham khảo. Artist chọn một mức cho từng gói; mức đang nhận lịch nằm ở trên.</p>
               <ul className="mt-3 space-y-4">
                 {template.variants.map((v) => <li key={v.id} className="min-w-0 space-y-2"><p className="text-meta font-semibold">{v.label}</p><div className="flex flex-wrap gap-2">{v.tiers.map((tier) => <span key={tier} className="rounded-full border border-line bg-canvas px-2.5 py-1 text-label font-semibold">{formatPrice(tier)}{v.perPerson ? "/người" : ""}</span>)}</div></li>)}
               </ul>
@@ -143,7 +144,7 @@ export function ServiceView({ templateId }: { templateId: string }) {
         <div className="md:col-start-1">
           <section className="md:mt-2">
             <h2 className="text-[24px] font-extrabold tracking-tight">
-              Chọn người làm{city ? ` ở ${city}` : ""}
+              Chọn Artist{city ? ` ở ${city}` : ""}
               {ranked.length > 0 && <span className="ml-2 text-body font-medium text-muted">{ranked.length}</span>}
             </h2>
             {ranked.length === 0 ? (
@@ -151,8 +152,8 @@ export function ServiceView({ templateId }: { templateId: string }) {
                 <p className="text-body font-bold">Chưa có ai nhận dịch vụ này{city ? ` ở ${city}` : ""}</p>
                 <p className="mx-auto mt-1 max-w-sm text-body text-ink-soft">
                   {elsewhere.length
-                    ? `Có ${elsewhere.length} người nhận ở thành phố khác. Hoặc đăng yêu cầu: người làm quanh bạn được báo, ai nhận trước sẽ làm.`
-                    : "Đăng yêu cầu: khi có người làm việc này quanh bạn, họ được báo và ai nhận trước sẽ làm. Không mất phí."}
+                    ? `Có ${elsewhere.length} Artist nhận ở thành phố khác. Hoặc đăng yêu cầu: Artist quanh bạn được báo, ai nhận trước sẽ làm.`
+                    : "Đăng yêu cầu: khi có Artist nhận dịch vụ này gần bạn, họ được báo và ai nhận trước sẽ làm. Không mất phí."}
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <ButtonLink href={`/dat-lich?service=${template.id}`}>Đăng yêu cầu</ButtonLink>

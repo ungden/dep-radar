@@ -11,14 +11,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown, ChevronLeft, Search, SlidersHorizontal, X } from "lucide-react"
 import { PostCard, ProCard, VerticalSwitch } from "@/components/beauty"
 import { CategoryTiles } from "@/components/category-icon"
-import { ServiceCard } from "@/components/service-card"
+import { CatalogTile, ServiceTile, notYetOffered } from "@/components/shop"
 import { DataUnavailable } from "@/components/data-unavailable"
 import { moveRadio } from "@/lib/radio-navigation"
 import { Sheet } from "@/components/sheet"
 import { sortPros } from "@/components/trust"
 import { Button, ButtonLink, Chip, PageSkeleton, Tabs, Toggle } from "@/components/ui"
 import { IDENTITY_VERIFICATION_OPEN } from "@/lib/launch"
-import { CATEGORIES, categoryLabel, getTemplate, getVertical, isVertical, verticalOf } from "@/lib/catalog"
+import { CATALOG, CATEGORIES, categoryLabel, getTemplate, getVertical, isVertical, verticalOf } from "@/lib/catalog"
 import { priorityFirst } from "@/lib/discovery"
 import { interestsFrom, rankFeed, type VerticalFilter } from "@/lib/feed"
 import { CITIES, placeWords } from "@/lib/geo"
@@ -27,7 +27,7 @@ import { categoryTerms, matchesQuery } from "@/lib/search"
 import { distanceToCustomer, proView, servicesOf, useApp, type AppState } from "@/lib/store"
 import { categoriesInTrade } from "@/lib/trade"
 import { isVerified } from "@/lib/trust"
-import type { CategoryId, Pro, Work } from "@/lib/types"
+import type { CategoryId, Pro, ServiceTemplate, Work } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const PRICE_OPTIONS = [
@@ -126,6 +126,15 @@ function SearchView() {
     return sortServiceOffers(list, sort, (id) => distanceToCustomer(state, id))
   }, [state, proOk, city, vertical, category, comesToYou, maxPrice, query, sort])
 
+  // The rest of the catalogue, at its listed price: what nobody here offers yet
+  // can still be requested. A category opened from the home page is never a dead
+  // end. Filters on people or price describe real listings, so they leave it out.
+  const requestable = React.useMemo(() => {
+    if (maxPrice || openOnly || verifiedOnly) return []
+    return notYetOffered(services, categoriesInTrade(vertical).filter((c) => !category || c.id === category), Boolean(state.platform?.studioBookingOpen), CATALOG.length)
+      .filter((t) => (!comesToYou || !t.studioOnly) && matchesQuery(`${t.name} ${t.description} ${categoryLabel(t.category)}`, query))
+  }, [services, vertical, category, comesToYou, maxPrice, openOnly, verifiedOnly, query, state.platform?.studioBookingOpen])
+
   const works = React.useMemo(() => {
     const prices = new Map<Work, number>()
     const list = state.works.filter((w) => {
@@ -197,7 +206,7 @@ function SearchView() {
   const active = [cityParam !== null && city !== (state.city ?? ""), maxPrice, verifiedOnly, openOnly, comesToYou, sort !== "match"].filter(
     Boolean,
   ).length
-  const resultCount = mode === "services" ? services.length : mode === "works" ? works.length : pros.length
+  const resultCount = mode === "services" ? services.length + requestable.length : mode === "works" ? works.length : pros.length
   const clearFilters = () => setParams({ city: null, price: null, verified: null, open: null, home: null, sort: null })
 
   const filters = (
@@ -242,7 +251,7 @@ function SearchView() {
             type="search"
             enterKeyHint="search"
             aria-label="Tìm kiếm"
-            placeholder="Nail, makeup, chụp ảnh, thuê mẫu…"
+            placeholder="Nail, makeup, tên Artist…"
             className="h-13 w-full rounded-full border border-line-strong bg-surface pl-12 pr-12 text-body shadow-[var(--shadow-soft)] placeholder:text-muted focus:border-ink focus:outline-none md:h-14 [&::-webkit-search-cancel-button]:hidden"
           />
           {q && (
@@ -283,9 +292,9 @@ function SearchView() {
             value={mode}
             onChange={(m) => setParams({ tab: m })}
             items={[
-              { value: "services", label: `Dịch vụ (${services.length})` },
+              { value: "services", label: `Dịch vụ (${services.length + requestable.length})` },
               { value: "works", label: `Tác phẩm (${works.length})` },
-              { value: "pros", label: `Người làm (${pros.length})` },
+              { value: "pros", label: `Artist (${pros.length})` },
             ]}
           />
           {query && (
@@ -295,12 +304,17 @@ function SearchView() {
           )}
 
           {(mode === "works" ? state.worksError : state.catalogError) ? <DataUnavailable /> : mode === "services" ? (
-            services.length ? (
-              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
-                {services.map((o, i) => (
-                  <ServiceCard key={o.template.id} offer={o} priority={i < 4} href={`/dich-vu/${o.template.id}?${params.toString()}`} />
-                ))}
-              </div>
+            services.length || requestable.length ? (
+              <>
+                {services.length > 0 && (
+                  <div className="mt-5 grid grid-cols-2 gap-3 md:gap-5 xl:grid-cols-3">
+                    {services.map((o, i) => (
+                      <ServiceTile key={o.template.id} offer={o} index={i} priority={i < 4} href={`/dich-vu/${o.template.id}?${params.toString()}`} />
+                    ))}
+                  </div>
+                )}
+                {requestable.length > 0 && <Requestable key={params.toString()} templates={requestable} first={!services.length} />}
+              </>
             ) : (
               <NoResults vertical={vertical} filtered={active > 0} onClear={clearFilters} />
             )
@@ -350,6 +364,32 @@ function SearchView() {
 }
 
 const PAGE = 24
+const REQUESTABLE_PAGE = 12
+
+/** Services at their listed price that nobody in scope offers yet: the customer sends a request instead. */
+function Requestable({ templates, first }: { templates: ServiceTemplate[]; first: boolean }) {
+  const [limit, setLimit] = React.useState(REQUESTABLE_PAGE)
+  // Illustrations take turns within a category, so neighbours do not share one.
+  const turns = new Map<CategoryId, number>()
+  return (
+    <section className={first ? "mt-5" : "mt-10"} aria-labelledby="gui-nhu-cau">
+      <h2 id="gui-nhu-cau" className="text-[20px] font-bold tracking-tight">Gửi nhu cầu để Artist nhận</h2>
+      <p className="mt-1 text-body text-ink-soft">Chưa có Artist đăng sẵn ở khu vực này. Bạn chọn gói và giờ, Artist phù hợp nhận trước sẽ làm.</p>
+      <div className="mt-4 grid grid-cols-2 gap-3 md:gap-5 xl:grid-cols-3">
+        {templates.slice(0, limit).map((t) => {
+          const turn = turns.get(t.category) ?? 0
+          turns.set(t.category, turn + 1)
+          return <CatalogTile key={t.id} template={t} index={turn} />
+        })}
+      </div>
+      {templates.length > limit && (
+        <div className="mt-6 flex justify-center">
+          <Button variant="outline" onClick={() => setLimit((n) => n + REQUESTABLE_PAGE)}>Xem thêm dịch vụ</Button>
+        </div>
+      )}
+    </section>
+  )
+}
 
 function WorkResults({ works }: { works: Work[] }) {
   const [limit, setLimit] = React.useState(PAGE)
@@ -494,7 +534,7 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
       onClick={onClick}
       className={cn(
         "relative inline-flex min-h-11 items-center rounded-full border px-3.5 text-meta font-medium transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
-        active ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+        active ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-ink",
       )}
     >
       {children}
@@ -523,7 +563,7 @@ function NoResults({ vertical, filtered, onClear }: { vertical: VerticalFilter; 
         {filtered
           ? "Thử bỏ bớt bộ lọc hoặc đổi từ khoá."
           : trade && trade.id !== "beauty"
-            ? `${trade.label} vừa mở trên 360dep, người làm còn ít. Đăng yêu cầu để ai phù hợp liên hệ bạn.`
+            ? `${trade.label} vừa mở trên 360đẹp, Artist còn ít. Đăng yêu cầu để ai phù hợp liên hệ bạn.`
             : "Bạn có thể đăng yêu cầu với giá đã chọn. Khi có người phù hợp nhận việc, hai bên mới liên hệ; chưa có cam kết sẽ có người nhận."}
       </p>
       <div className="mt-5 flex justify-center">

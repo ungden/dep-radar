@@ -90,8 +90,8 @@ function BookingDetail() {
     return (
       <EmptyState
         icon={<CalendarDays className="size-6" />}
-        title="Người làm không còn hoạt động"
-        text="Hồ sơ của người làm trong lịch hẹn này đã bị ẩn. Liên hệ hỗ trợ nếu bạn cần giúp."
+        title="Artist không còn hoạt động"
+        text="Hồ sơ của Artist trong lịch hẹn này đã bị ẩn. Liên hệ hỗ trợ nếu bạn cần giúp."
         action={<ButtonLink href="/bookings">Về danh sách</ButtonLink>}
       />
     )
@@ -208,7 +208,7 @@ function BookingDetail() {
       {isPro && booking.status === "pending" && (
         <p className="flex gap-2 rounded-xl bg-warning-soft px-3.5 py-2.5 text-meta text-warning">
           <Timer className="mt-0.5 size-4 shrink-0" />
-          Xem giờ, địa chỉ và yêu cầu ở trên rồi bấm Nhận lịch, trong {POLICY.confirmWithinHours} giờ. Nhận rồi thì hai bên
+          Xem giờ, địa chỉ và yêu cầu ở trên rồi bấm Nhận lịch trước {deadlineText(booking.confirmBy, now)}. Nhận rồi thì hai bên
           nhắn tin và gọi được cho nhau.
         </p>
       )}
@@ -246,7 +246,7 @@ function BookingDetail() {
             {online
               ? "Nếu huỷ, mở lại chi tiết lịch và chọn Yêu cầu hoàn tiền để gửi thông tin nhận tiền. Liên hệ hỗ trợ nếu cần đối soát."
               : freeCancel
-                ? "Huỷ trước giờ hẹn không mất phí. Nên huỷ sớm để người làm kịp sắp xếp."
+                ? "Huỷ trước giờ hẹn không mất phí. Nên huỷ sớm để Artist kịp sắp xếp."
                 : `Đã sát giờ hẹn (dưới ${POLICY.freeCancelHours} tiếng). Huỷ vẫn không mất phí, nhưng hãy báo ${pro.name} sớm. Huỷ sát giờ nhiều lần có thể bị hạn chế tài khoản.`}
           </p>
           {!booking.rescheduleTo && !booking.lines && <ProposeNewTime booking={booking} />}
@@ -392,7 +392,7 @@ function BookingDetail() {
       ) : booking.status === "pending" ? (
         <p className="flex items-center justify-center gap-2 pt-2 text-meta text-muted">
           <MessageSquare className="size-4" />
-          {isPro ? "Nhắn tin mở khi bạn nhận lịch" : "Nhắn tin mở khi người làm nhận lịch"}
+          {isPro ? "Nhắn tin mở khi bạn nhận lịch" : "Nhắn tin mở khi Artist nhận lịch"}
         </p>
       ) : null}
 
@@ -415,6 +415,11 @@ function BookingDetail() {
   )
 }
 
+/** "09:00", or "09:00 ngày mai": a request sent at night may be answered the next morning. */
+function deadlineText(confirmBy: string, now: number) {
+  return `${localTime(confirmBy)}${localDate(confirmBy) > todayISO(now) ? " ngày mai" : ""}`
+}
+
 /**
  * The person has until confirm_by to accept; after that the database
  * lets the request lapse. The customer sees the real deadline, not a promise.
@@ -434,7 +439,7 @@ function CustomerConfirmWait({ booking, proName }: { booking: Booking; proName: 
       <p className="mt-1 flex gap-2 text-meta text-ink-soft">
         <MessageSquare className="mt-0.5 size-3.5 shrink-0" />
         <span>
-          {proName} xem lịch và bấm nhận trong app trước {localTime(booking.confirmBy)}. Nhận rồi thì hai bên nhắn tin, gọi
+          {proName} xem lịch và bấm nhận trong app trước {deadlineText(booking.confirmBy, now)}. Nhận rồi thì hai bên nhắn tin, gọi
           được cho nhau. Không ai nhận thì lịch tự huỷ, bạn
           không mất gì.
         </span>
@@ -479,7 +484,7 @@ function Alternatives({ state, booking, pro }: { state: AppState; booking: Booki
           <Link href={`/requests/new?service=${booking.templateId}`} className="font-semibold text-accent underline underline-offset-2">
             Đăng yêu cầu
           </Link>
-          : người làm quanh bạn được báo, ai nhận trước sẽ làm.
+          : Artist quanh bạn được báo, ai nhận trước sẽ làm.
         </p>
       )}
     </section>
@@ -503,7 +508,7 @@ function downloadIcs(booking: Booking, proName: string) {
     `DTEND:${stamp(end)}`,
     `SUMMARY:${text(`${booking.serviceName} · ${proName}`)}`,
     booking.address ? `LOCATION:${text(booking.address)}` : "",
-    `DESCRIPTION:${text(`Lịch hẹn trên 360dep: ${window.location.origin}/bookings/${booking.id}`)}`,
+    `DESCRIPTION:${text(`Lịch hẹn trên 360đẹp: ${window.location.origin}/bookings/${booking.id}`)}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ].filter(Boolean)
@@ -600,7 +605,7 @@ function ProTrouble({ booking, onError }: { booking: Booking; onError: (message:
               ? "Khách không mất phí. Lý do gửi kèm cho khách."
               : `Chỉ báo khi bạn đã tới nơi và chờ quá ${NO_SHOW_WAIT_MINUTES} phút.${
                   travelFee > 0
-                    ? ` 360dep bù phí di chuyển ${formatPrice(travelFee)} vào ví bạn sau 24 giờ nếu khách không khiếu nại.`
+                    ? ` 360đẹp bù phí di chuyển ${formatPrice(travelFee)} vào ví bạn sau 24 giờ nếu khách không khiếu nại.`
                     : ""
                 }`}
           </p>

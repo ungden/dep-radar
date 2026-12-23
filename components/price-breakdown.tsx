@@ -52,15 +52,15 @@ export function PriceBreakdown({
       </div>
       {!closed && discount > 0 && (
         <>
-          <Line label="Voucher 360dep" value={<span className="text-success">−{formatPrice(discount)}</span>} />
+          <Line label="Voucher 360đẹp" value={<span className="text-success">−{formatPrice(discount)}</span>} />
           <div className="flex justify-between font-semibold">
-            <span>{paymentMethod === "online" || waitingForQr || unverified ? "Sau giảm giá" : forPro ? "Khách trả bạn" : "Bạn trả người làm"}</span>
+            <span>{paymentMethod === "online" || waitingForQr || unverified ? "Sau giảm giá" : forPro ? "Khách trả bạn" : "Bạn trả Artist"}</span>
             <span>{formatPrice(paid)}</span>
           </div>
           <p className="text-label text-ink-soft">
             {forPro
-              ? `360dep cộng ${formatPrice(discount)} vào ví của bạn khi job hoàn thành, nên bạn vẫn nhận đủ giá.`
-              : `360dep trả ${formatPrice(discount)} cho người làm thay bạn.`}
+              ? `360đẹp cộng ${formatPrice(discount)} vào ví của bạn khi job hoàn thành, nên bạn vẫn nhận đủ giá.`
+              : `360đẹp trả ${formatPrice(discount)} cho Artist thay bạn.`}
           </p>
         </>
       )}
@@ -71,7 +71,7 @@ export function PriceBreakdown({
 
       {!closed && forPro && (
         <div className="space-y-1.5 border-t border-line pt-2">
-          <Line label={`Hoa hồng 360dep (${Math.round(quote.commissionRate * 100)}% giá dịch vụ)`} value={`−${formatPrice(quote.commission)}`} />
+          <Line label={`Hoa hồng 360đẹp (${Math.round(quote.commissionRate * 100)}% giá dịch vụ)`} value={`−${formatPrice(quote.commission)}`} />
           <div className="flex justify-between font-semibold text-success">
             <span>Bạn thực nhận</span>
             <span>{formatPrice(quote.payout)}</span>

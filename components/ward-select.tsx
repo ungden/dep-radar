@@ -71,7 +71,7 @@ export function WardSelect({
         setLocating(false)
         const point = { lat: position.coords.latitude, lng: position.coords.longitude }
         const ward = wardOfPoint([point.lat, point.lng])
-        if (!ward) return setError("Vị trí này ngoài khu vực 360dep đang phục vụ (Hà Nội, TP.HCM, Đà Nẵng).")
+        if (!ward) return setError("Vị trí này ngoài khu vực 360đẹp đang phục vụ (Hà Nội, TP.HCM, Đà Nẵng).")
         pick({ ...ward, point })
       },
       (failure) => {

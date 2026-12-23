@@ -98,7 +98,7 @@ describe("booking recovery", () => {
   it("does not open booking for a studio-only provider", async () => {
     mocks.state = { ...mocks.state, pros: mocks.state.pros.map((p) => ({ ...p, homeService: false })) }
     await render()
-    expect(host.textContent).toContain("Người làm này chưa nhận đặt lịch")
+    expect(host.textContent).toContain("Artist này chưa nhận đặt lịch")
     expect(mocks.quote).not.toHaveBeenCalled()
     expect(mocks.slots).not.toHaveBeenCalled()
   })

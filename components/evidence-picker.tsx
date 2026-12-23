@@ -119,7 +119,7 @@ export function EvidencePicker({
         )}
       </div>
       <p className="mt-1.5 text-label text-muted">
-        Tối đa {max} tệp. Clip dài tối đa {VIDEO_MAX_SECONDS} giây, dưới {VIDEO_MAX_MB} MB. Chỉ bạn và đội ngũ 360dep xem được.
+        Tối đa {max} tệp. Clip dài tối đa {VIDEO_MAX_SECONDS} giây, dưới {VIDEO_MAX_MB} MB. Chỉ bạn và đội ngũ 360đẹp xem được.
       </p>
       <input
         ref={input}

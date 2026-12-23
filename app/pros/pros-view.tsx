@@ -12,7 +12,7 @@ import { ArtistCard, CitySelect, artistFromPrice } from "@/components/shop"
 import { ButtonLink, EmptyState, PageSkeleton } from "@/components/ui"
 import { CATEGORIES, categoryLabel, getTemplate } from "@/lib/catalog"
 import { ARTIST_SORTS, sortArtists, type ArtistSort } from "@/lib/discovery"
-import { isSpa, providerLocationOpen } from "@/lib/launch"
+import { IDENTITY_VERIFICATION_OPEN, isSpa, providerLocationOpen } from "@/lib/launch"
 import { moveRadio } from "@/lib/radio-navigation"
 import { distanceToCustomer, servicesOf, useApp, worksOf } from "@/lib/store"
 import { rankScore } from "@/lib/trust"
@@ -188,7 +188,7 @@ function ChooseArtist() {
                   )
                 })}
               </ul>
-              <p className="mt-5 text-meta text-muted">Xếp theo đánh giá thật, số lịch đã làm và trạng thái xác minh danh tính. Không ai trả tiền để lên đầu.</p>
+              <p className="mt-5 text-meta text-muted">{IDENTITY_VERIFICATION_OPEN ? "Xếp theo đánh giá thật, số lịch đã làm và trạng thái xác minh danh tính." : "Xếp theo đánh giá thật và số lịch đã làm."} Không ai trả tiền để lên đầu.</p>
             </>
           ) : (
             <div className="rounded-[var(--radius-xl)] bg-surface">

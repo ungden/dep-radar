@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { LogoMark, Wordmark } from "@/components/ui"
-import { CATEGORIES, VERTICALS } from "@/lib/catalog"
+import { CATEGORIES, OPEN_VERTICALS } from "@/lib/catalog"
 import { OCCASIONS } from "@/lib/occasions"
 import { CITIES } from "@/lib/geo"
 import { TRAVEL_FEE_SUMMARY } from "@/lib/pricing"
-import { DEMO_DATA_LIVE } from "@/lib/launch"
+import { DEMO_DATA_LIVE, MODEL_SERVICES_OPEN } from "@/lib/launch"
 import { CompanyInfo } from "@/components/company-info"
 import { CONDUCT } from "@/lib/conduct"
 
@@ -34,13 +34,13 @@ export function Footer() {
               <Wordmark size={28} tone="gold" />
             </span>
             <p className="mt-4 max-w-xs text-meta leading-relaxed text-white/70">
-              Đặt thợ làm đẹp, người chụp ảnh và người mẫu gần bạn. Giá theo khung chuẩn, khách không trả phí nền
+              Đặt Artist làm đẹp và chụp ảnh gần bạn. Giá theo khung chuẩn, khách không trả phí nền
               tảng. Phí di chuyển tại nhà: {TRAVEL_FEE_SUMMARY}.
             </p>
           </div>
 
           <nav>
-            {VERTICALS.map((v) => (
+            {OPEN_VERTICALS.map((v) => (
               <div key={v.id} className="mb-5 last:mb-0">
                 <h2 className="text-meta font-bold uppercase tracking-[0.08em] text-white">{v.label}</h2>
                 <ul className="mt-2 space-y-1.5 text-meta text-white/65">
@@ -87,7 +87,7 @@ export function Footer() {
           </nav>
 
           <nav>
-            <h2 className="text-meta font-bold uppercase tracking-[0.08em] text-white">360dep</h2>
+            <h2 className="text-meta font-bold uppercase tracking-[0.08em] text-white">360đẹp</h2>
             <ul className="mt-3 space-y-1.5 text-meta text-white/65">
               <li>
                 <Link href="/tro-giup" className="hover:text-white">
@@ -119,11 +119,13 @@ export function Footer() {
                   Tất cả Artist
                 </Link>
               </li>
-              <li>
-                <Link href="/tuyen-mau" className="hover:text-white">
-                  Tuyển mẫu
-                </Link>
-              </li>
+              {MODEL_SERVICES_OPEN && (
+                <li>
+                  <Link href="/tuyen-mau" className="hover:text-white">
+                    Tuyển mẫu
+                  </Link>
+                </li>
+              )}
             </ul>
           </nav>
         </div>
@@ -131,7 +133,7 @@ export function Footer() {
         <div className="mt-12 space-y-1 border-t border-white/10 pt-6 text-label text-white/55">
           <p className="font-semibold text-white/80">{CONDUCT.footer}</p>
           <CompanyInfo />
-          {DEMO_DATA_LIVE && <p>Bản demo: nhiều hồ sơ người làm và tác phẩm là dữ liệu mẫu, thanh toán online chưa hoạt động.</p>}
+          {DEMO_DATA_LIVE && <p>Bản demo: nhiều hồ sơ Artist và tác phẩm là dữ liệu mẫu, thanh toán online chưa hoạt động.</p>}
         </div>
       </div>
     </footer>

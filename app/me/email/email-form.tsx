@@ -29,7 +29,7 @@ export function EmailForm({ next, pending, embedded = false }: { next?: string; 
           Đang chờ xác nhận {sentTo}
         </p>
         <p className="mt-1.5 text-body text-ink-soft">
-          360dep đã gửi link xác nhận tới email này. Email chỉ được dùng để lấy lại mật khẩu sau khi bạn bấm link đó. Thư có thể
+          360đẹp đã gửi link xác nhận tới email này. Email chỉ được dùng để lấy lại mật khẩu sau khi bạn bấm link đó. Thư có thể
           tới chậm vài phút; không thấy thì xem mục Spam.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">

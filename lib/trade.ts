@@ -1,5 +1,5 @@
 import { TRAVEL_FEE_SUMMARY } from "./pricing"
-import { CATEGORIES, getVertical, verticalOf } from "./catalog"
+import { OPEN_CATEGORIES, getVertical, verticalOf } from "./catalog"
 import type { Category, CategoryId, ServiceTemplate, VerticalId } from "./types"
 
 /**
@@ -15,7 +15,7 @@ export function tradesOf(categories: readonly CategoryId[]): VerticalId[] {
 /** What to call the person behind these categories. */
 export function personWord(categories: readonly CategoryId[]): string {
   const trades = tradesOf(categories)
-  return trades.length === 1 ? getVertical(trades[0]).person : "người làm"
+  return trades.length === 1 ? getVertical(trades[0]).person : "Artist"
 }
 
 /**
@@ -56,7 +56,7 @@ export function landingDescription(category: Category, city: string) {
 }
 
 export const categoriesInTrade = (vertical: VerticalId | "all") =>
-  vertical === "all" ? CATEGORIES : CATEGORIES.filter((c) => c.vertical === vertical)
+  vertical === "all" ? OPEN_CATEGORIES : OPEN_CATEGORIES.filter((c) => c.vertical === vertical)
 
 /** Lowest and highest price the catalogue allows for a service, over all its options. */
 export function priceBand(template: Pick<ServiceTemplate, "variants">): [number, number] | null {

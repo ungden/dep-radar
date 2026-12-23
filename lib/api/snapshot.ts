@@ -201,7 +201,7 @@ function toPro(row: Row, model?: Row): Pro & { uuid: string } {
   return {
     uuid: row.id,
     id: row.slug,
-    name: row.display_name || "Chuyên viên",
+    name: row.display_name || "Artist",
     title: row.title ?? "",
     // A phone number is not public; it arrives with a booking, for the party
     // entitled to make the call.
@@ -281,7 +281,7 @@ function readPersonalRows(supabase: ServerClient, me: string) {
           .from("bookings")
           .select(`
             id, customer_id, pro_id, template_id, variant_id, quantity, source, status,
-            starts_at, duration_min, at_home, address, note,
+            starts_at, duration_min, at_home, address, district, city, note,
             service_price, distance_km, travel_fee, urgent_fee, total, commission_rate, commission, payout,
             payment_method, confirm_by, cancel_reason, cancelled_by, cancelled_at, completed_at,
             reschedule_to, reschedule_by, created_at,
@@ -642,7 +642,8 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
       date: localDate(row.starts_at),
       time: localTime(row.starts_at),
       atHome: row.at_home,
-      address: row.address,
+      // The ward and city decide whether an Artist can take the job; the street line alone does not say where.
+      address: row.at_home ? [row.address, row.district, row.city].filter(Boolean).join(", ") : row.address,
       note: row.note ?? "",
       quote: {
         servicePrice: row.service_price,
@@ -664,7 +665,7 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
       // their own.
       customerPhone: mine || bookingChatOpen(row.status) ? (customer.phone ?? "") : "",
       proPhone: !mine || bookingChatOpen(row.status) ? (first(proRow.accounts).phone ?? "") : "",
-      proName: proRow.display_name ?? "Chuyên viên",
+      proName: proRow.display_name ?? "Artist",
       mine,
       source: row.source as Booking["source"],
       reviewed: Boolean(review.booking_id),
@@ -734,7 +735,7 @@ export async function loadSnapshot(): Promise<AppSnapshot> {
       bookingId: row.booking_id,
       customerId: row.customer_id,
       proId: pro.slug ?? slugOf.get(row.pro_id) ?? row.pro_id,
-      proName: pro.display_name ?? "Chuyên viên",
+      proName: pro.display_name ?? "Artist",
       rating: row.rating,
       body: row.body ?? "",
       createdAt: row.created_at,

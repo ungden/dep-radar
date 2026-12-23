@@ -47,10 +47,10 @@ export function ReportsView({ reports, error }: { reports: MyReport[]; error: st
     <div className="space-y-4">
       <Card className="p-4 text-meta text-ink-soft">
         <p>
-          Gặp vấn đề trong lúc dùng 360dep hoặc sau buổi làm? Gửi cho đội ngũ kèm ảnh, clip làm bằng chứng. Đội ngũ xem trong 24 giờ làm
+          Gặp vấn đề trong lúc dùng 360đẹp hoặc sau buổi làm? Gửi cho đội ngũ kèm ảnh, clip làm bằng chứng. Đội ngũ xem trong 24 giờ làm
           việc, có thể hỏi thêm thông tin, và báo kết quả cho bạn tại đây.
         </p>
-        <p className="mt-1.5">Báo cáo chỉ bạn và đội ngũ 360dep thấy, phía bên kia không biết ai báo.</p>
+        <p className="mt-1.5">Báo cáo chỉ bạn và đội ngũ 360đẹp thấy, phía bên kia không biết ai báo.</p>
       </Card>
 
       {writing ? (
@@ -128,7 +128,7 @@ function ReportItem({ report: r, onChanged }: { report: MyReport; onChanged: () 
       {r.evidence.length > 0 && <EvidenceGrid items={r.evidence} />}
       {r.staffQuestion && open && (
         <p className="mt-3 rounded-xl bg-warning-soft px-3 py-2 text-meta">
-          <b>360dep cần thêm thông tin:</b> {r.staffQuestion}
+          <b>360đẹp cần thêm thông tin:</b> {r.staffQuestion}
         </p>
       )}
       {r.resolution && !open && (
@@ -169,7 +169,7 @@ function AddEvidence({ report, onDone, onCancel }: { report: MyReport; onDone: (
         className={cn(inputClass, "resize-none text-body")}
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder={report.staffQuestion ? "Trả lời câu hỏi của 360dep" : "Thêm chi tiết bạn nhớ ra, hoặc diễn biến mới"}
+        placeholder={report.staffQuestion ? "Trả lời câu hỏi của 360đẹp" : "Thêm chi tiết bạn nhớ ra, hoặc diễn biến mới"}
       />
       {room > 0 ? (
         <EvidencePicker max={room} onChange={setPaths} onBusyChange={setUploading} />

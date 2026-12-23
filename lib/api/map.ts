@@ -23,7 +23,7 @@ export function toProSummary(row: Row): ProSummary {
   return {
     id: str(row.id),
     slug: str(row.slug),
-    name: str(row.display_name, "Chuyên viên"),
+    name: str(row.display_name, "Artist"),
     title: str(row.title),
     avatar: strOrNull(row.avatar_path),
     categories: arr(row.categories) as CategoryId[],
@@ -60,7 +60,7 @@ export function toWorkItem(row: Row): WorkItem {
     id: str(row.slug) || str(row.id),
     proId: str(row.pro_id),
     proSlug: str(pro.slug),
-    proName: str(pro.display_name, "Chuyên viên"),
+    proName: str(pro.display_name, "Artist"),
     proAvatar: strOrNull(pro.avatar_path),
     proRating: { average: num(pro.rating_avg), count: num(pro.rating_count) },
     proIdentity: str(pro.identity_status, "none") as WorkItem["proIdentity"],
@@ -142,7 +142,7 @@ export function toBookingItem(row: Row): BookingItem {
     pro: {
       id: str(row.pro_id),
       slug: str(pro.slug),
-      name: str(pro.display_name, "Chuyên viên"),
+      name: str(pro.display_name, "Artist"),
       avatar: strOrNull(pro.avatar_path),
       // Released by row level security once the job has been accepted.
       phone: strOrNull(proAccount.phone),

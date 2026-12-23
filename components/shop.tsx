@@ -96,17 +96,18 @@ function TileText({ name, price, duration }: { name: string; price: string; dura
     <span className="block p-3.5 md:px-[18px] md:py-4">
       <span className="line-clamp-2 block text-body font-bold leading-snug tracking-[-0.01em]">{name}</span>
       <span className="mt-1 block text-meta tabular-nums text-ink-soft">
-        Từ <b className="font-bold text-accent-dark">{price}</b> · {duration}
+        {/* Each fact stays whole: a narrow tile moves "45 phút" down, never "45 / phút". */}
+        <span className="inline-block">Từ <b className="font-bold text-accent-dark">{price}</b></span> <span className="inline-block">· {duration}</span>
       </span>
     </span>
   )
 }
 
 /** A service someone here offers: its real lowest price, and a real photo when there is one. */
-export function ServiceTile({ offer, index = 0, priority }: { offer: ServiceOffer; index?: number; priority?: boolean }) {
+export function ServiceTile({ offer, index = 0, priority, href }: { offer: ServiceOffer; index?: number; priority?: boolean; href?: string }) {
   const { template, fromPrice, variant, durationMin, minimumQuantity } = offer
   return (
-    <Link href={`/dich-vu/${template.id}`} className={tileClass}>
+    <Link prefetch={false} href={href ?? `/dich-vu/${template.id}`} className={tileClass}>
       <TilePhoto src={offer.photo ?? categoryPhoto(template.category, index)} illustration={!offer.photo} priority={priority} />
       <TileText
         name={template.name}
@@ -121,7 +122,7 @@ export function ServiceTile({ offer, index = 0, priority }: { offer: ServiceOffe
 export function CatalogTile({ template, index = 0, priority }: { template: ServiceTemplate; index?: number; priority?: boolean }) {
   const start = [...template.variants].sort((a, b) => a.tiers[0] - b.tiers[0])[0]
   return (
-    <Link href={`/dich-vu/${template.id}`} className={tileClass}>
+    <Link prefetch={false} href={`/dich-vu/${template.id}`} className={tileClass}>
       <TilePhoto src={categoryPhoto(template.category, index)} illustration priority={priority} />
       <TileText name={template.name} price={`${formatPrice(start.tiers[0])}${start.perPerson ? "/người" : ""}`} duration={formatDuration(serviceDuration(start, serviceQuantity(start)))} />
     </Link>

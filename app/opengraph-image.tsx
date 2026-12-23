@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og"
 import { BRAND_INK, WORDMARK_BOX, WORDMARK_PATH } from "@/lib/design/brand"
 import { OgMark } from "@/lib/og"
 
-export const alt = "360đẹp: đặt thợ làm đẹp, người chụp ảnh và người mẫu gần bạn"
+export const alt = "360đẹp: đặt Artist làm đẹp và chụp ảnh gần bạn"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
@@ -53,15 +53,15 @@ export default async function OpengraphImage() {
             Lên hình đẹp, theo cách của bạn.
           </div>
           <div style={{ fontSize: 32, color: "#3D3739", maxWidth: 960 }}>
-            Thợ làm đẹp, người chụp ảnh, quay clip và người mẫu gần bạn. Xem tác phẩm thật, giá rõ trước khi đặt.
+            Đặt Artist makeup, nail, chụp ảnh đến tận nơi. Giá niêm yết, rõ trước khi đặt.
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 14 }}>
           {[
-            ["Làm đẹp", ACCENT],
+            ["Makeup", "#C2572B"],
+            ["Nail", ACCENT],
             ["Chụp & quay", "#4A67C9"],
-            ["Người mẫu", "#86508F"],
           ].map(([t, dot]) => (
             <div
               key={t}

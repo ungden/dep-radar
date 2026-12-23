@@ -218,14 +218,14 @@ function ProfileEditor() {
                 onClick={() => setMaxTravelKm(km)}
                 className={cn(
                   "h-10 rounded-full border px-4 text-body font-semibold",
-                  maxTravelKm === km ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink",
+                  maxTravelKm === km ? "border-accent bg-accent text-white" : "border-line bg-surface hover:border-ink",
                 )}
               >
                 {km} km
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-label text-muted">Phí di chuyển theo mức chung của 360dep: dưới 5 km là 50.000đ; từ 5 km trở lên là 100.000đ, kể cả trên 10 km.</p>
+          <p className="mt-1.5 text-label text-muted">Phí di chuyển theo mức chung của 360đẹp: dưới 5 km là 50.000đ; từ 5 km trở lên là 100.000đ, kể cả trên 10 km.</p>
         </div>
         <StartPoint />
         {studioBookingOpen && <Field label="Địa chỉ studio (nếu có)" hint="Có studio thì bạn nhận được cả dịch vụ chỉ làm tại chỗ.">
@@ -433,7 +433,7 @@ function PublishBox({ hasService, hasWork, hours }: { hasService: boolean; hasWo
             pro.identity === "verified"
               ? "Danh tính đã xác minh"
               : pro.identity === "pending"
-                ? "Xác minh danh tính đang chờ 360dep duyệt (gửi duyệt được, hồ sơ hiện khi xác minh xong)"
+                ? "Xác minh danh tính đang chờ 360đẹp duyệt (gửi duyệt được, hồ sơ hiện khi xác minh xong)"
                 : "Xác minh danh tính: CCCD 2 mặt và ảnh chân dung cầm CCCD",
             "/studio/verify",
           ] as [boolean, string, string],
@@ -466,7 +466,7 @@ function PublishBox({ hasService, hasWork, hours }: { hasService: boolean; hasWo
       {pro.published && !pro.acceptingJobs && <p className="mt-2 text-body text-warning">Bạn đang tạm nghỉ nhận khách. <Link href="/studio" className="underline">Bật nhận khách mới</Link> khi sẵn sàng.</p>}
       {pending && (
         <p className="mt-1 text-meta text-ink-soft">
-          360dep đang xem ảnh, dịch vụ và phần giới thiệu của bạn. Duyệt xong bạn nhận thông báo, và khách thấy hồ sơ ngay.
+          360đẹp đang xem ảnh, dịch vụ và phần giới thiệu của bạn. Duyệt xong bạn nhận thông báo, và khách thấy hồ sơ ngay.
         </p>
       )}
       {refused && reasons.length > 0 && (
@@ -520,7 +520,7 @@ function PublishBox({ hasService, hasWork, hours }: { hasService: boolean; hasWo
         </Button>
       )}
       {!pro.published && !pending && status !== "approved" && (
-        <p className="mt-2 text-label text-muted">Nhân viên 360dep xem và duyệt từng hồ sơ mới trước khi hiện với khách, thường trong 24 giờ.</p>
+        <p className="mt-2 text-label text-muted">Nhân viên 360đẹp xem và duyệt từng hồ sơ mới trước khi hiện với khách, thường trong 24 giờ.</p>
       )}
     </Card>
   )

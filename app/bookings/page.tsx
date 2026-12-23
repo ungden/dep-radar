@@ -53,7 +53,7 @@ function BookingsView() {
           <span className="flex-1">
             <span className="block text-body font-semibold">Yêu cầu đã đăng</span>
             <span className="block text-label text-muted">
-              {openJobs.length ? `${openJobs.length} yêu cầu đang tìm người làm` : `${myJobs.length} yêu cầu đã đăng`}
+              {openJobs.length ? `${openJobs.length} yêu cầu đang tìm Artist` : `${myJobs.length} yêu cầu đã đăng`}
             </span>
           </span>
           <ChevronRight className="size-4 text-muted" />
@@ -84,7 +84,7 @@ function BookingsView() {
         <EmptyState
           icon={<CalendarDays className="size-6" />}
           title={tab === "upcoming" ? "Chưa có lịch hẹn sắp tới" : "Chưa có lịch hẹn nào"}
-          text="Chọn dịch vụ, xem giá và đặt lịch với người làm gần bạn."
+          text="Chọn dịch vụ, xem giá và đặt lịch với Artist gần bạn."
           action={tab === "upcoming" ? <ButtonLink href="/">Khám phá ngay</ButtonLink> : undefined}
         />
       )}

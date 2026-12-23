@@ -31,7 +31,7 @@ export function FeeDueCard({ className }: { className?: string }) {
     <section id={FEE_ANCHOR} className={cn("scroll-mt-20 rounded-[var(--radius-lg)] border border-danger/30 bg-surface p-4", className)}>
       <h2 className="text-lead font-bold tracking-tight">Thanh toán phí {formatPrice(owed)} để nhận đơn tiếp</h2>
       <p className="mt-1 text-body text-ink-soft">
-        Phí dịch vụ 360dep của lịch hẹn đã xong được trừ vào ví. Khi ví còn âm, bạn chưa nhận được lịch mới hay việc mới;
+        Phí dịch vụ 360đẹp của lịch hẹn đã xong được trừ vào ví. Khi ví còn âm, bạn chưa nhận được lịch mới hay việc mới;
         trả xong là nhận lại được ngay.
       </p>
       <WalletTopUp balance={-owed} className="mt-3" />

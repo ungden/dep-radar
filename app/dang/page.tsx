@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { ArrowRight, BriefcaseBusiness, ImagePlus, Megaphone, UserRoundSearch, Users } from "lucide-react"
 import { PageHeader } from "@/components/ui"
+import { MODEL_SERVICES_OPEN } from "@/lib/launch"
 import { useApp } from "@/lib/store"
 
 type Option = { href: string; title: string; text: string; icon: React.ComponentType<{ className?: string }>; /** Open to visitors: it asks for a sign-in at its last step. */ open?: boolean }
@@ -15,7 +16,7 @@ export default function PostPage() {
   const { session } = useApp()
   const isPro = session?.role === "pro"
 
-  const options: Option[] = isPro
+  const all: Option[] = isPro
     ? [
         { href: "/studio/works", title: "Đăng tác phẩm", text: "Ảnh, ảnh trước/sau hoặc một clip ngắn. Tác phẩm thật là thứ khách xem đầu tiên.", icon: ImagePlus },
         { href: "/studio/tuyen-mau", title: "Tuyển mẫu", text: "Cần mẫu để luyện tay hoặc chụp portfolio? Đăng tin, khách ứng tuyển, bạn chọn.", icon: Users },
@@ -25,6 +26,9 @@ export default function PostPage() {
         { href: "/dat-lich", title: "Đặt theo dịch vụ", text: "Nói bạn cần gì, khi nào, ở đâu. Artist gần bạn được báo, ai nhận trước sẽ làm.", icon: Megaphone, open: true },
         { href: "/tuyen-mau", title: "Làm mẫu", text: "Thợ nail, makeup, người chụp đang tìm mẫu. Được làm đẹp miễn phí hoặc có thù lao.", icon: UserRoundSearch },
       ]
+
+  // Casting calls open together with the model services (lib/launch.ts).
+  const options = all.filter((o) => MODEL_SERVICES_OPEN || !o.href.endsWith("/tuyen-mau"))
 
   return (
     <div className="mx-auto max-w-xl md:pt-6">

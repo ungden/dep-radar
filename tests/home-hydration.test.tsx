@@ -42,7 +42,7 @@ it("hydrates the home feed without replacing its HTML and switches to following"
     expect(onRecoverableError).not.toHaveBeenCalled()
     expect(host.contains(follow!)).toBe(true)
     await act(async () => follow!.click())
-    expect(host.textContent).toContain("Chưa có tác phẩm từ chuyên viên bạn theo dõi.")
+    expect(host.textContent).toContain("Chưa có tác phẩm từ Artist bạn theo dõi.")
   } finally {
     await act(async () => root?.unmount())
     host.remove()

@@ -13,7 +13,7 @@ import { Txt } from "@/ui/text"
 const POINTS = [
   "360đẹp không dung thứ nội dung phản cảm hay người dùng lạm dụng. Không đăng hay gửi nội dung khiêu dâm, bạo lực, thù ghét, lừa đảo hoặc xúc phạm người khác.",
   "Không yêu cầu hay chuyển tiền cọc ngoài lịch hẹn. 360đẹp không bao giờ thu phí hồ sơ.",
-  "Bấm ⋯ trên hồ sơ, tác phẩm, cuộc trò chuyện, hoặc Báo cáo dưới một đánh giá, để báo cáo hay chặn người làm bạn khó chịu. Người bị chặn biến mất khỏi máy bạn ngay và 360đẹp được báo.",
+  "Bấm ⋯ trên hồ sơ, tác phẩm, cuộc trò chuyện, hoặc Báo cáo dưới một đánh giá, để báo cáo hay chặn Artist bạn khó chịu. Người bị chặn biến mất khỏi máy bạn ngay và 360đẹp được báo.",
   "360đẹp xử lý mọi báo cáo trong 24 giờ: gỡ nội dung vi phạm và khoá tài khoản đã đăng nội dung đó.",
 ]
 

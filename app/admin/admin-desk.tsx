@@ -484,7 +484,7 @@ function TopupForm({ pros, onDone }: { pros: AdminPro[]; onDone: () => void }) {
       <div>
         <p className="font-semibold">Ghi nhận nạp ví</p>
         <p className="text-meta text-muted">
-          Dùng khi thấy tiền chuyển vào tài khoản 360dep mà ví chưa tự cộng. Nhập mã giao dịch của ngân hàng để cùng một khoản không
+          Dùng khi thấy tiền chuyển vào tài khoản 360đẹp mà ví chưa tự cộng. Nhập mã giao dịch của ngân hàng để cùng một khoản không
           bị cộng hai lần.
         </p>
       </div>

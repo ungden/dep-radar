@@ -1,8 +1,8 @@
-import { serviceLocationOpen } from "./launch"
+import { MODEL_SERVICES_OPEN, serviceLocationOpen } from "./launch"
 import type { Category, CategoryId, ServiceTemplate, ServiceVariant, Vertical, VerticalId } from "./types"
 
 export const VERTICALS: Vertical[] = [
-  { id: "beauty", label: "Làm đẹp", person: "người làm" },
+  { id: "beauty", label: "Làm đẹp", person: "Artist" },
   { id: "photo", label: "Chụp & quay", person: "người chụp" },
   { id: "model", label: "Người mẫu", person: "mẫu" },
 ]
@@ -32,6 +32,11 @@ export const verticalOf = (category: CategoryId): VerticalId =>
 export const getVertical = (id: VerticalId) => VERTICALS.find((v) => v.id === id) ?? VERTICALS[0]
 
 export const categoriesOf = (vertical: VerticalId) => CATEGORIES.filter((c) => c.vertical === vertical)
+
+/** What is on sale today: every trade but the models, until they open (lib/launch.ts). */
+export const openCategory = (category: CategoryId) => MODEL_SERVICES_OPEN || verticalOf(category) !== "model"
+export const OPEN_VERTICALS = VERTICALS.filter((v) => MODEL_SERVICES_OPEN || v.id !== "model")
+export const OPEN_CATEGORIES = CATEGORIES.filter((c) => openCategory(c.id))
 
 export const isVertical = (value: unknown): value is VerticalId => VERTICALS.some((v) => v.id === value)
 
@@ -151,7 +156,7 @@ export const CATALOG: ServiceTemplate[] = [
     category: "makeup",
     name: "Makeup nhẹ / đi làm",
     description: "Lớp nền mỏng, tự nhiên, phù hợp đi làm, đi học, hẹn hò.",
-    includes: ["Makeup tự nhiên", "Làm tóc đơn giản", "Mỹ phẩm của chuyên viên"],
+    includes: ["Makeup tự nhiên", "Làm tóc đơn giản", "Mỹ phẩm của Artist"],
     variants: [v("single", "1 người", 45, [250, 350, 600])],
   },
   {
@@ -193,7 +198,7 @@ export const CATALOG: ServiceTemplate[] = [
     id: "makeup-takecare",
     category: "makeup",
     name: "Take care cô dâu (theo dâu)",
-    description: "Đi theo cô dâu sau khi đã makeup xong, lo phần phụ: dặm lại phấn, cầm đồ, hỗ trợ tạo dáng. Chính thợ makeup theo dâu cũng tính giá này.",
+    description: "Đi theo cô dâu sau khi đã makeup xong, lo phần phụ: dặm lại phấn, cầm đồ, hỗ trợ tạo dáng. Chính Artist makeup theo dâu cũng tính giá này.",
     includes: ["Dặm lại phấn, son, chỉnh tóc", "Cầm đồ, chỉnh váy giúp cô dâu", "Hỗ trợ tạo dáng khi chụp"],
     variants: [v("takecare", "Theo dâu 1 buổi (đến 4 tiếng)", 240, [300, 500, 800]), v("fullday", "Theo dâu cả ngày", 480, [1000, 1800, 3000])],
   },
@@ -373,7 +378,7 @@ export const CATALOG: ServiceTemplate[] = [
     id: "hair-home-cut",
     category: "hair",
     name: "Cắt tóc tại nhà cho bé & người lớn tuổi",
-    description: "Thợ đến nhà cắt gọn, hợp với người ngại ra tiệm.",
+    description: "Artist đến nhà cắt gọn, hợp với người ngại ra tiệm.",
     includes: ["Cắt, tỉa theo yêu cầu", "Dọn tóc vụn"],
     variants: [v("kid", "Trẻ em", 20, [60, 80, 120]), v("senior", "Người lớn tuổi", 30, [80, 100, 150])],
   },

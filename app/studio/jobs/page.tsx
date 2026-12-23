@@ -154,7 +154,7 @@ function TakeBox({ job, reason, verifiedPayout, onTaken }: { job: JobPost; reaso
     <div className="mt-3 border-t border-line pt-3">
       {payout !== null && (
         <p className="text-meta text-ink-soft">
-          Bạn nhận <b className="text-success">{formatPrice(payout)}</b> sau phí 360dep {Math.round(POLICY.commissionRate * 100)}%, đã gồm phí di chuyển / đặt gấp khi đủ điều kiện.
+          Bạn nhận <b className="text-success">{formatPrice(payout)}</b> sau phí 360đẹp {Math.round(POLICY.commissionRate * 100)}%, đã gồm phí di chuyển / đặt gấp khi đủ điều kiện.
         </p>
       )}
       <div className="mt-2 flex items-center justify-between gap-3">

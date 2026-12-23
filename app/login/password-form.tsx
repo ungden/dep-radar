@@ -101,7 +101,7 @@ function SignIn({ next, googleEnabled }: { next: string; googleEnabled: boolean 
           {error}
           {error === MESSAGES.wrong && parseIdentifier(identifier).kind === "phone" && <PhoneRecovery />}
           {error === MESSAGES.wrong && googleEnabled && parseIdentifier(identifier).kind !== "phone" && (
-            <span className="mt-1 block text-meta text-ink-soft">Nếu bạn từng vào 360dep bằng Google hoặc Apple, dùng nút ở trên.</span>
+            <span className="mt-1 block text-meta text-ink-soft">Nếu bạn từng vào 360đẹp bằng Google hoặc Apple, dùng nút ở trên.</span>
           )}
         </div>
       )}

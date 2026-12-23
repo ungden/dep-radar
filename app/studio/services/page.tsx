@@ -53,11 +53,11 @@ function ServicesManager() {
       />
       <div className="mb-4 rounded-[var(--radius-lg)] bg-subtle px-4 py-3 text-body text-ink-soft">
         <p>
-          Bạn chọn dịch vụ từ danh mục chuẩn của 360dep, mỗi gói chọn 1 trong 3 mức giá có sẵn (vài gói có một giá chung), để khách so sánh công bằng. Giá đã gồm vật tư, không thu
+          Bạn chọn dịch vụ từ danh mục chuẩn của 360đẹp, mỗi gói chọn 1 trong 3 mức giá có sẵn (vài gói có một giá chung), để khách so sánh công bằng. Giá đã gồm vật tư, không thu
           thêm phụ phí ngoài phí di chuyển / đặt gấp do hệ thống tính.
         </p>
         <p className="mt-1">
-          Hoa hồng 360dep: <b>{Math.round(rate * 100)}%</b> trên giá dịch vụ.{" "}
+          Hoa hồng 360đẹp: <b>{Math.round(rate * 100)}%</b> trên giá dịch vụ.{" "}
           <Link href={`/pros/${proId}?tab=services`} className="underline underline-offset-2">
             Xem như khách
           </Link>
@@ -240,7 +240,7 @@ function PriceEditor({ templateId, onClose }: { templateId: string; onClose: () 
                         onClick={() => setPrices((x) => ({ ...x, [v.id]: tier }))}
                         className={cn(
                           "rounded-xl border px-2 py-2.5 text-center transition-colors",
-                          price === tier ? "border-ink bg-ink text-white" : "border-line bg-canvas hover:border-ink",
+                          price === tier ? "border-accent bg-accent text-white" : "border-line bg-canvas hover:border-ink",
                         )}
                       >
                         <span className={cn("block text-label", price === tier ? "text-white" : "text-muted")}>{labels[i]}</span>

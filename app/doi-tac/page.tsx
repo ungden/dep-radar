@@ -7,13 +7,13 @@ import { ButtonLink, PageHeader } from "@/components/ui"
 import { CATEGORY_TINTS } from "@/lib/design/category-icons"
 import { HERO_PHOTOS } from "@/lib/design/photos"
 import { cn } from "@/lib/utils"
-import { IDENTITY_VERIFICATION_OPEN } from "@/lib/launch"
-import { CATEGORIES, VERTICALS, categoriesOf } from "@/lib/catalog"
+import { IDENTITY_VERIFICATION_OPEN, MODEL_SERVICES_OPEN } from "@/lib/launch"
+import { OPEN_CATEGORIES, OPEN_VERTICALS, categoriesOf } from "@/lib/catalog"
 import { POLICY } from "@/lib/pricing"
 
 export const metadata: Metadata = {
-  title: { absolute: "Trở thành đối tác 360dep" },
-  description: `Thợ làm đẹp, người chụp ảnh, quay clip và người mẫu: mở hồ sơ miễn phí, nhận lịch và nhận việc quanh bạn. 360dep chỉ thu ${Math.round(
+  title: { absolute: "Trở thành đối tác 360đẹp" },
+  description: `Artist làm đẹp, chụp ảnh, quay clip${MODEL_SERVICES_OPEN ? " và người mẫu" : " và spa"}: mở hồ sơ miễn phí, nhận lịch và nhận việc quanh bạn. 360đẹp chỉ thu ${Math.round(
     POLICY.commissionRate * 100,
   )}% khi bạn hoàn thành lịch hẹn.`,
   alternates: { canonical: "/doi-tac" },
@@ -37,12 +37,12 @@ export default function PartnerPage() {
     {
       icon: Megaphone,
       title: "Nhận việc",
-      text: "Khách đăng yêu cầu, người làm quanh đó được báo. Ai nhận trước được việc. Nhận rồi hai bên mới nhắn tin và thấy số điện thoại của nhau.",
+      text: "Khách đăng yêu cầu, Artist quanh đó được báo. Ai nhận trước được việc. Nhận rồi hai bên mới nhắn tin và thấy số điện thoại của nhau.",
     },
     {
       icon: HandCoins,
       title: `Phí ${pct}, chỉ khi xong việc`,
-      text: `Không phí đăng ký, không phí duy trì. Khách trả thẳng cho bạn; khi lịch hoàn thành, 360dep tính ${pct} trên giá dịch vụ vào ví của bạn. Phí di chuyển và phí đặt gấp thuộc về bạn.`,
+      text: `Không phí đăng ký, không phí duy trì. Khách trả thẳng cho bạn; khi lịch hoàn thành, 360đẹp tính ${pct} trên giá dịch vụ vào ví của bạn. Phí di chuyển và phí đặt gấp thuộc về bạn.`,
     },
     {
       icon: Wallet,
@@ -68,7 +68,7 @@ export default function PartnerPage() {
           <p className="eyebrow text-highlight">360đẹp Đối tác</p>
           <h1 className="mt-3 text-[34px] font-extrabold leading-[1.08] tracking-[-0.03em] md:text-[52px]">Nhận khách quanh bạn, tự chủ giờ làm</h1>
           <p className="mt-4 text-body text-white/85 md:text-lead">
-            Dành cho người làm nghề tự do: thợ làm đẹp, người chụp ảnh, quay clip và người mẫu. Chọn mức giá có sẵn cho từng gói, chỉ trả phí {pct} khi xong việc.
+            Dành cho Artist làm đẹp, chụp ảnh, quay clip và spa{MODEL_SERVICES_OPEN ? ", và người mẫu" : ""}. Chọn mức giá có sẵn cho từng gói, chỉ trả phí {pct} khi xong việc.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <ButtonLink href={JOIN} size="lg" variant="highlight">
@@ -114,9 +114,9 @@ export default function PartnerPage() {
 
       <section className="mt-12">
         <p className="eyebrow">Nhận những việc gì</p>
-        <h2 className="mt-1.5 text-[24px] font-extrabold tracking-tight md:text-[30px]">{CATEGORIES.length} danh mục, 3 ngành</h2>
-        <div className="mt-5 grid gap-4 md:grid-cols-3">
-          {VERTICALS.map((vertical) => (
+        <h2 className="mt-1.5 text-[24px] font-extrabold tracking-tight md:text-[30px]">{OPEN_CATEGORIES.length} danh mục, {OPEN_VERTICALS.length} ngành</h2>
+        <div className={cn("mt-5 grid gap-4", OPEN_VERTICALS.length > 2 ? "md:grid-cols-3" : "md:grid-cols-2")}>
+          {OPEN_VERTICALS.map((vertical) => (
             <div key={vertical.id} className="rounded-[var(--radius-lg)] border border-line bg-surface p-5">
               <p className="text-lead font-bold">{vertical.label}</p>
               <ul className="mt-3 flex flex-wrap gap-2">

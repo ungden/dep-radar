@@ -22,6 +22,13 @@ export const DEMO_DATA_LIVE = false
 export const IDENTITY_VERIFICATION_OPEN = false
 
 /**
+ * Model services and casting calls need a verified identity, so they open with
+ * it. While closed, no menu, search filter, page title or share image offers
+ * them (lib/catalog.ts openCategory): a customer cannot book one.
+ */
+export const MODEL_SERVICES_OPEN = IDENTITY_VERIFICATION_OPEN
+
+/**
  * The support Zalo, for the help centre's written answers (lib/help/knowledge.ts).
  * Buttons read the live one from Admin › Cấu hình (platform_settings.support_zalo);
  * change both together.

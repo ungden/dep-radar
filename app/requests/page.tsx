@@ -33,7 +33,7 @@ function RequestList() {
       <EmptyState
         icon={<Megaphone className="size-6" />}
         title="Bạn chưa đăng yêu cầu nào"
-        text="Chọn dịch vụ và giờ, người làm gần bạn được báo. Ai nhận trước sẽ làm với giá niêm yết."
+        text="Chọn dịch vụ và giờ, Artist gần bạn được báo. Ai nhận trước sẽ làm với giá niêm yết."
         action={<ButtonLink href="/dat-lich">Đăng yêu cầu</ButtonLink>}
       />
     )

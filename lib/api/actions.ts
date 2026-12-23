@@ -209,7 +209,7 @@ export async function createBooking(input: {
   sessions?: string[]
 }) {
   const pro = await proIdFor(input.proId)
-  if (!pro) return { ok: false as const, error: "Không tìm thấy chuyên viên." }
+  if (!pro) return { ok: false as const, error: "Không tìm thấy Artist." }
   return rpc<string>(
     "create_booking_checked",
     {
@@ -244,7 +244,7 @@ export async function createCartBooking(input: {
   sessions?: string[]
 }) {
   const pro = await proIdFor(input.proId)
-  if (!pro) return { ok: false as const, error: "Không tìm thấy chuyên viên." }
+  if (!pro) return { ok: false as const, error: "Không tìm thấy Artist." }
   return rpc<string>(
     "create_cart_booking_once",
     {
@@ -590,7 +590,7 @@ export async function toggleFollow(proSlug: string): Promise<ActionResult<boolea
   const { data: auth } = await supabase.auth.getUser()
   if (!auth.user) return { ok: false, error: "Cần đăng nhập." }
   const proId = await proIdFor(proSlug)
-  if (!proId) return { ok: false, error: "Không tìm thấy chuyên viên." }
+  if (!proId) return { ok: false, error: "Không tìm thấy Artist." }
   const { data: existing } = await supabase
     .from("follows")
     .select("pro_id")

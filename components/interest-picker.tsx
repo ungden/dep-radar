@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Check } from "lucide-react"
 import { Button } from "@/components/ui"
-import { CATEGORIES, VERTICALS } from "@/lib/catalog"
+import { CATEGORIES, OPEN_VERTICALS } from "@/lib/catalog"
 import { actions, useAct } from "@/lib/client-actions"
 import type { CategoryId } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -26,7 +26,7 @@ export function InterestPicker({ className }: { className?: string }) {
       <h2 className="text-[20px] font-bold tracking-tight">Bạn quan tâm gì?</h2>
       <p className="mt-1 text-body text-ink-soft">Chọn vài thứ, trang chủ sẽ ưu tiên những gì bạn chọn. Đổi lại lúc nào cũng được.</p>
       <div className="mt-4 space-y-4">
-        {VERTICALS.map((v) => (
+        {OPEN_VERTICALS.map((v) => (
           <div key={v.id}>
             <p className="mb-2 text-meta font-semibold text-muted">{v.label}</p>
             <div className="flex flex-wrap gap-2">
@@ -40,7 +40,7 @@ export function InterestPicker({ className }: { className?: string }) {
                     onClick={() => toggle(c.id)}
                     className={cn(
                       "inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-body font-medium transition-colors",
-                      on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+                      on ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-ink",
                     )}
                   >
                     {on && <Check className="size-4" />}

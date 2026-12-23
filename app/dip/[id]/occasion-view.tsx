@@ -136,7 +136,7 @@ export function OccasionView({ occasionId }: { occasionId: string }) {
           <div>
             <h2 className="text-lead font-bold tracking-tight">Đặt nhiều người cho một buổi</h2>
             <p className="mt-1 max-w-2xl text-body leading-relaxed text-ink-soft">
-              Mỗi người làm là một lịch hẹn riêng: bạn đặt từng người cho cùng giờ, cùng địa điểm. Khi đặt, chọn “Đặt chung
+              Mỗi Artist là một lịch hẹn riêng: bạn đặt từng người cho cùng giờ, cùng địa điểm. Khi đặt, chọn “Đặt chung
               một buổi” để các lịch hẹn được gắn với nhau. Mỗi người vẫn tự nhận lịch của mình.
             </p>
           </div>
@@ -146,7 +146,7 @@ export function OccasionView({ occasionId }: { occasionId: string }) {
       <section className="mt-10 md:mt-14">
         <h2 className="text-[24px] font-bold tracking-tight md:text-[32px]">Cần những ai</h2>
         <p className="mt-1 text-body text-ink-soft">
-          Theo thứ tự trong buổi{city ? `, với người làm ở ${city}` : ""}.
+          Theo thứ tự trong buổi{city ? `, với Artist ở ${city}` : ""}.
         </p>
         <ol className="mt-6 space-y-12 md:mt-8 md:space-y-16">
           {templates.map((t, i) => (
@@ -265,8 +265,8 @@ function Step({ index, template: t, state, city }: { index: number; template: Se
               </p>
               <p className="mx-auto mt-1 max-w-sm text-body text-ink-soft">
                 {all.length > 0
-                  ? `Có ${all.length} ${who} ở thành phố khác đang nhận dịch vụ này. Hoặc đăng yêu cầu: người làm quanh bạn được báo, ai nhận trước sẽ làm.`
-                  : "Đăng yêu cầu: khi có người làm việc này quanh bạn, họ được báo và ai nhận trước sẽ làm."}
+                  ? `Có ${all.length} ${who} ở thành phố khác đang nhận dịch vụ này. Hoặc đăng yêu cầu: Artist quanh bạn được báo, ai nhận trước sẽ làm.`
+                  : "Đăng yêu cầu: khi có Artist nhận dịch vụ này gần bạn, họ được báo và ai nhận trước sẽ làm."}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <ButtonLink href={`/dat-lich?service=${t.id}`} size="sm">

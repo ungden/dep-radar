@@ -54,7 +54,7 @@ function ReviewForm() {
     return (
       <EmptyState
         title={sent ? "Đã gửi đánh giá" : "Đánh giá đã hiện công khai"}
-        text="Đánh giá đã hiện trên hồ sơ người làm và không sửa được nữa."
+        text="Đánh giá đã hiện trên hồ sơ Artist và không sửa được nữa."
         action={<ButtonLink href={`/pros/${booking.proId}#danh-gia`}>Xem đánh giá</ButtonLink>}
       />
     )
@@ -78,7 +78,7 @@ function ReviewForm() {
           <div className="flex flex-col items-center gap-3">
             {/* Saving the partner for next time ("Lưu thợ"), right when the experience is fresh. */}
             <div className="flex items-center gap-2 rounded-full bg-subtle py-1 pl-4 pr-1 text-body">
-              Lưu người làm này để lần sau đặt nhanh
+              Lưu Artist này để lần sau đặt nhanh
               <FollowButton proId={booking.proId} />
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -95,7 +95,7 @@ function ReviewForm() {
 
   const pro = proView(state, booking.proId)
   if (!pro) {
-    return <EmptyState title="Người làm không còn hoạt động" action={<ButtonLink href="/bookings">Về lịch hẹn</ButtonLink>} />
+    return <EmptyState title="Artist không còn hoạt động" action={<ButtonLink href="/bookings">Về lịch hẹn</ButtonLink>} />
   }
   const options = reviewTagsFor(rating || 5)
   // Three stars or fewer says what went wrong; the database refuses it otherwise.
@@ -166,7 +166,7 @@ function ReviewForm() {
           rows={4}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Kết quả có giống mẫu không, người làm có đến đúng giờ, dụng cụ có sạch không…"
+          placeholder="Kết quả có giống mẫu không, Artist có đến đúng giờ, dụng cụ có sạch không…"
           className={cn(inputClass, "resize-none")}
         />
       </label>
@@ -219,7 +219,7 @@ function ReviewForm() {
 
       <div className="space-y-1.5 text-label text-muted">
         <p>{CUSTOMER_REVIEW_NOTICE}</p>
-        <p>Còn {period.daysLeft} ngày để gửi. Người làm được trả lời công khai một lần.</p>
+        <p>Còn {period.daysLeft} ngày để gửi. Artist được trả lời công khai một lần.</p>
       </div>
       {error && <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-body text-danger">{error}</p>}
 

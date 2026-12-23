@@ -167,7 +167,7 @@ export function Chip({
       aria-pressed={active}
       className={cn(
         "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-meta font-semibold transition-colors",
-        active ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+        active ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-ink",
         className,
       )}
       {...props}
@@ -312,7 +312,7 @@ export function Tabs<T extends string>({
           )}
         >
           {it.label}
-          {value === it.value && <span className="absolute inset-x-0 -bottom-px h-[2.5px] rounded-full bg-ink" />}
+          {value === it.value && <span className="absolute inset-x-0 -bottom-px h-[2.5px] rounded-full bg-accent" />}
         </button>
       ))}
     </div>

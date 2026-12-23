@@ -30,6 +30,7 @@ import { Avatar, ButtonLink, Card, Toggle } from "@/components/ui"
 import { isPhoneEmail, maskEmail } from "@/lib/auth/identifier"
 import { formatPhone } from "@/lib/auth/phone"
 import { actions, useAct } from "@/lib/client-actions"
+import { MODEL_SERVICES_OPEN } from "@/lib/launch"
 import { getPro, useApp } from "@/lib/store"
 import { formatPrice } from "@/lib/utils"
 
@@ -57,7 +58,7 @@ export default function MePage() {
           </div>
         </Card>
         {/* Signed out, only what works signed out; the rest asks to sign in anyway. */}
-        <Menu items={[{ href: "/tuyen-mau", icon: Users, label: "Làm mẫu", sub: "Được làm đẹp miễn phí hoặc có thù lao" }]} />
+        {MODEL_SERVICES_OPEN && <Menu items={[CASTING_ITEM]} />}
         <MobileLinks className="mt-6" />
       </div>
     )
@@ -167,7 +168,7 @@ export default function MePage() {
               { href: "/studio/khach", icon: Contact, label: "Khách của bạn", sub: "Khách đã làm, số lần quay lại" },
               { href: "/studio/services", icon: Ticket, label: "Dịch vụ & bảng giá" },
               { href: "/studio/works", icon: ImagePlus, label: "Tác phẩm" },
-              { href: "/studio/tuyen-mau", icon: Users, label: "Tuyển mẫu", sub: "Tìm mẫu luyện tay, chụp portfolio" },
+              ...(MODEL_SERVICES_OPEN ? [{ href: "/studio/tuyen-mau", icon: Users, label: "Tuyển mẫu", sub: "Tìm mẫu luyện tay, chụp portfolio" }] : []),
               { href: "/studio/wallet", icon: Wallet, label: "Ví & thu nhập" },
               { href: "/studio/profile/edit", icon: UserRound, label: "Hồ sơ, giờ làm & khu vực" },
               { href: "/studio/profile", icon: ShieldCheck, label: "Xác minh & đánh giá" },
@@ -180,7 +181,7 @@ export default function MePage() {
         <Menu
           items={[
             { href: "/saved", icon: Heart, label: "Đã lưu", sub: `${state.savedWorks.length} mẫu · đang theo dõi ${state.followedPros.length} người` },
-            { href: "/tuyen-mau", icon: Users, label: "Làm mẫu", sub: "Được làm đẹp miễn phí hoặc có thù lao" },
+            ...(MODEL_SERVICES_OPEN ? [CASTING_ITEM] : []),
             { href: "/requests", icon: Megaphone, label: "Yêu cầu đã đăng", sub: `${state.jobs.filter((j) => j.mine).length} yêu cầu` },
             {
               href: "/me/dia-chi",
@@ -210,7 +211,7 @@ export default function MePage() {
       {!session.proId && (
         <Link href="/doi-tac" className="mt-6 flex min-h-14 items-center gap-3 px-1 text-body text-ink-soft hover:text-ink">
           <span className="min-w-0 flex-1">
-            Bạn là thợ, người chụp ảnh hay người mẫu? <span className="font-semibold text-ink underline underline-offset-2">Trở thành đối tác 360dep</span>
+            Bạn làm đẹp hoặc chụp ảnh cho khách? <span className="font-semibold text-ink underline underline-offset-2">Trở thành đối tác 360đẹp</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-muted" />
         </Link>
@@ -220,6 +221,9 @@ export default function MePage() {
 }
 
 type MenuItem = { href: string; icon: React.ComponentType<{ className?: string }>; label: string; sub?: string }
+
+/** Casting calls: shown once the model services open (lib/launch.ts). */
+const CASTING_ITEM: MenuItem = { href: "/tuyen-mau", icon: Users, label: "Làm mẫu", sub: "Được làm đẹp miễn phí hoặc có thù lao" }
 
 const commonItems: MenuItem[] = [
   { href: "/tin-nhan", icon: MessageSquare, label: "Tin nhắn" },

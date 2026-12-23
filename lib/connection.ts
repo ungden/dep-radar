@@ -35,7 +35,7 @@ export interface ChatState {
  */
 export function chatState(status: ChatStatus | null | undefined): ChatState {
   if (status === "open") return { open: true }
-  if (status === "waiting") return { open: false, note: "Nhắn tin mở khi người làm nhận lịch." }
+  if (status === "waiting") return { open: false, note: "Nhắn tin mở khi Artist nhận lịch." }
   return { open: false, note: "Lịch hẹn đã kết thúc nên cuộc trò chuyện đã đóng. Cần gì thêm, hãy đặt lịch mới hoặc liên hệ hỗ trợ." }
 }
 
@@ -62,11 +62,11 @@ export function reviewWindow(completedAt: string | null | undefined, now: Date):
 }
 
 export const CUSTOMER_REVIEW_NOTICE =
-  "Đánh giá của bạn sẽ hiện công khai trên hồ sơ người làm ngay khi gửi. Sau khi đăng, bạn không thể sửa hoặc xoá."
+  "Đánh giá của bạn sẽ hiện công khai trên hồ sơ Artist ngay khi gửi. Sau khi đăng, bạn không thể sửa hoặc xoá."
 export const SAVED_REVIEW_NOTICE =
   "Đã nhận đánh giá. Mở lại chi tiết lịch để kiểm tra trạng thái đăng."
 export const PARTNER_REVIEW_NOTICE =
-  "Nhận xét về khách không hiện công khai. Chỉ khách và người làm có lịch với khách mới xem được sau khi hệ thống mở quyền xem."
+  "Nhận xét về khách không hiện công khai. Chỉ khách và Artist có lịch với khách mới xem được sau khi hệ thống mở quyền xem."
 
 /** Customer actions on a confirmed job, by the clock. */
 export function customerJobActions(input: { status: string; startsAt: Date; endsAt: Date; startedAt?: string | null; firstLineMinutes?: number }, now: Date) {

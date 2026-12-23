@@ -60,7 +60,7 @@ export function HelpCenter() {
             onClick={() => setAudience(value)}
             className={cn(
               "h-11 rounded-full border text-body font-semibold transition-colors",
-              audience === value ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink",
+              audience === value ? "border-accent bg-accent text-white" : "border-line bg-surface hover:border-ink",
             )}
           >
             {label}
@@ -222,7 +222,7 @@ function Assistant({
                 void ask()
               }
             }}
-            placeholder={audience === "khach" ? "VD: Người làm đến trễ 30 phút thì sao?" : "VD: Khách không có nhà lúc tôi tới thì sao?"}
+            placeholder={audience === "khach" ? "VD: Artist đến trễ 30 phút thì sao?" : "VD: Khách không có nhà lúc tôi tới thì sao?"}
             className={cn(inputClass, "resize-none pl-9")}
             aria-label="Câu hỏi"
           />

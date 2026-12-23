@@ -24,7 +24,7 @@ export default async function InboxPage() {
           <EmptyState
             icon={<MessageSquare className="size-6" />}
             title="Chưa có tin nhắn nào"
-            text="Nhắn tin mở khi người làm nhận lịch của bạn, trong trang lịch hẹn. Cuộc trò chuyện đóng khi lịch hẹn kết thúc."
+            text="Nhắn tin mở khi Artist nhận lịch của bạn, trong trang lịch hẹn. Cuộc trò chuyện đóng khi lịch hẹn kết thúc."
           />
         ) : (
           <ul className="space-y-2">

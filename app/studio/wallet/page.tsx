@@ -17,11 +17,11 @@ export const dynamic = "force-dynamic"
 
 const KIND_LABEL: Record<string, string> = {
   topup: "Nạp ví",
-  commission: "Phí dịch vụ 360dep",
+  commission: "Phí dịch vụ 360đẹp",
   adjustment: "Điều chỉnh",
   refund: "Hoàn lại",
   no_show_comp: "Bù phí di chuyển khi khách vắng mặt",
-  voucher: "Voucher 360dep khách dùng",
+  voucher: "Voucher 360đẹp khách dùng",
   referral: "Thưởng giới thiệu",
 }
 
@@ -40,8 +40,8 @@ export default async function WalletPage() {
             {formatPrice(wallet.balance)}
           </p>
           <p className="mt-1 text-meta text-ink-soft">
-            Khách trả tiền trực tiếp cho bạn. Mỗi lịch hoàn thành trừ phí dịch vụ 360dep ({Math.round(POLICY.commissionRate * 100)}% giá
-            dịch vụ) vào ví này. Phần voucher 360dep khách dùng và thưởng giới thiệu được cộng vào đây.
+            Khách trả tiền trực tiếp cho bạn. Mỗi lịch hoàn thành trừ phí dịch vụ 360đẹp ({Math.round(POLICY.commissionRate * 100)}% giá
+            dịch vụ) vào ví này. Phần voucher 360đẹp khách dùng và thưởng giới thiệu được cộng vào đây.
           </p>
           {blocked ? (
             <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-meta text-danger">
