@@ -1,7 +1,7 @@
 # 360dep - Làm Đẹp Tại Nhà — app iOS / Android
 
 Tên hiển thị trên kho ứng dụng và cấu hình native: **360dep - Làm Đẹp Tại Nhà**
-(24 ký tự, giới hạn kho là 30). `app.json` khai báo phiên bản **1.6.0**.
+(24 ký tự, giới hạn kho là 30). `app.json` khai báo phiên bản **1.6.1**.
 Tên dưới biểu tượng trên thiết bị đổi sau khi người dùng cài bản build mới.
 Slug EAS `360dep`, bundle ID/package `vn.dep360.app` và scheme `dep360` giữ nguyên.
 
