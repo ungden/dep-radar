@@ -8,7 +8,12 @@ export type AppRoute = string | { pathname: string; params: Record<string, strin
  */
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 
+/** The sections of the web's profile page, as the app's own steps (partnerProgress, lib/partner.ts). */
+const PROFILE_SECTION: Record<string, number> = { "noi-phuc-vu": 2, "gio-lam": 3, "anh-dai-dien": 4, "mo-ho-so": 5 }
+
 export function routeForLink(link: string): AppRoute | null {
+  // "/studio/profile/edit#gio-lam" names the part of the profile to finish.
+  const section = link.split("#")[1] ?? ""
   const path = link.replace(/^https?:\/\/(www\.)?360dep\.vn/, "").split(/[?#]/)[0].replace(/\/$/, "") || "/"
   let m: RegExpMatchArray | null
   if ((m = path.match(new RegExp(`^/bookings/(${UUID})/review$`, "i")))) return { pathname: "/danh-gia/[bookingId]", params: { bookingId: m[1] } }
@@ -34,7 +39,8 @@ export function routeForLink(link: string): AppRoute | null {
   // (the wallet's history stays on the web, one tap from there).
   if (path === "/studio" || path === "/studio/wallet") return "/studio"
   // Notifications about the partner's profile and posts.
-  if (path === "/studio/profile" || path === "/studio/profile/edit") return "/ho-so-doi-tac?step=0"
+  if (path === "/studio/profile" || path === "/studio/profile/edit") return `/ho-so-doi-tac?step=${PROFILE_SECTION[section] ?? 0}`
+  if (path === "/studio/services") return "/ho-so-doi-tac?step=1"
   if (path === "/studio/works") return "/ho-so-doi-tac?step=4"
   if (path === "/studio/schedule") return "/studio/lich"
   if (path === "/") return "/"

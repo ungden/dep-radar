@@ -302,7 +302,7 @@ export default async function PolicyPage() {
 
         <Section title="16. Duyệt hồ sơ đối tác">
           <p>
-            Hồ sơ đối tác mới được AI kiểm tra trước khi hiện với khách: ảnh tác phẩm có phải ảnh thật của việc đã làm, phần giới thiệu có
+            Hồ sơ đối tác mới được AI kiểm tra trước khi hiện với khách: ảnh tác phẩm (nếu có) có phải ảnh thật của việc đã làm, phần giới thiệu có
             thông tin liên hệ ngoài 360đẹp hay nội dung không được phép. (Giá không cần duyệt vì đối tác chỉ chọn mức có sẵn.) Bài đăng mới cũng được kiểm tra như vậy; bài không
             đạt bị ẩn và đối tác được báo lý do. Mọi quyết định của AI được ghi lại; nhân viên 360đẹp xem lại nhật ký và có thể thay đổi
             quyết định.

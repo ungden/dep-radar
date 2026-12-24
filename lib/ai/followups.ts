@@ -22,9 +22,11 @@ export interface FollowUpFacts {
   createdAt: string
   /** setup: the profile's creation; changes: the decision; fee: when the balance went below zero. */
   since: string
+  /** The steps the submit button checks (partner_private.missing_steps). */
   hasService: boolean
+  hasPlace: boolean
   hasHours: boolean
-  hasWork: boolean
+  hasPhoto: boolean
   balance: number
   /** Reminders of this kind already sent (for changes: since the decision). */
   prior: number
@@ -62,13 +64,14 @@ export function followUpDue(f: FollowUpFacts, now: Date): boolean {
   }
 }
 
-type Step = { key: "services" | "hours" | "work"; text: string; link: string }
+type Step = { key: "services" | "place" | "hours" | "photo"; text: string; link: string }
 
-export function missingSteps(f: Pick<FollowUpFacts, "hasService" | "hasHours" | "hasWork">): Step[] {
+export function missingSteps(f: Pick<FollowUpFacts, "hasService" | "hasPlace" | "hasHours" | "hasPhoto">): Step[] {
   const steps: Step[] = []
   if (!f.hasService) steps.push({ key: "services", text: "chọn dịch vụ và mức giá", link: "/studio/services" })
+  if (!f.hasPlace) steps.push({ key: "place", text: "lưu nơi phục vụ", link: "/studio/profile/edit#noi-phuc-vu" })
   if (!f.hasHours) steps.push({ key: "hours", text: "lưu giờ làm việc", link: "/studio/profile/edit#gio-lam" })
-  if (!f.hasWork) steps.push({ key: "work", text: "đăng một ảnh việc bạn đã làm", link: "/studio/works" })
+  if (!f.hasPhoto) steps.push({ key: "photo", text: "thêm ảnh đại diện", link: "/studio/profile/edit#anh-dai-dien" })
   return steps
 }
 
@@ -79,19 +82,19 @@ export function followUpMessage(f: FollowUpFacts): FollowUpMessage {
       const steps = missingSteps(f)
       if (steps.length === 0) {
         return {
-          title: "Hồ sơ của bạn đã đủ, chỉ còn bấm “Mở hồ sơ”",
-          body: "Bấm “Mở hồ sơ cho khách” để gửi duyệt. 360dep duyệt trong 24 giờ, xong là khách đặt lịch được.",
+          title: "Hồ sơ của bạn đã đủ, chỉ còn bấm gửi duyệt",
+          body: "Bấm “Gửi hồ sơ để duyệt”. 360đẹp thường duyệt trong 24 giờ, xong là khách đặt lịch được.",
           link: "/studio/profile/edit#mo-ho-so",
-          reasons: ["Chưa bấm “Mở hồ sơ”"],
-          summary: `Nhắc mở hồ sơ ${nth}: đủ điều kiện nhưng chưa gửi duyệt.`,
+          reasons: ["Chưa gửi duyệt"],
+          summary: `Nhắc gửi duyệt ${nth}: đủ điều kiện nhưng chưa gửi duyệt.`,
         }
       }
       const list = steps.map((s) => s.text).join(", ")
       return {
         title: `Còn ${steps.length + 1} bước để khách thấy hồ sơ của bạn`,
-        body: `Còn thiếu: ${list}. Xong thì bấm “Mở hồ sơ cho khách”, 360dep duyệt trong 24 giờ.`,
+        body: `Còn thiếu: ${list}. Xong thì bấm “Gửi hồ sơ để duyệt”, 360đẹp thường duyệt trong 24 giờ.`,
         link: steps[0].link,
-        reasons: [...steps.map((s) => `Chưa ${s.text}`), "Chưa bấm “Mở hồ sơ”"],
+        reasons: [...steps.map((s) => `Chưa ${s.text}`), "Chưa gửi duyệt"],
         summary: `Nhắc hoàn thiện hồ sơ ${nth}: thiếu ${list}.`,
       }
     }

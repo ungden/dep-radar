@@ -1,4 +1,5 @@
 import * as React from "react"
+import * as Crypto from "expo-crypto"
 import { Image } from "expo-image"
 import { Stack, router, useLocalSearchParams } from "expo-router"
 import { ScrollView, View, useWindowDimensions } from "react-native"
@@ -7,6 +8,7 @@ import { formatDuration, formatKm, formatPrice } from "@/data/format"
 import { type AppPro, type AppWork } from "@/data/public"
 import { PostCard } from "@/components/cards"
 import { illustration, offerRating } from "@/components/tiles"
+import { rpc } from "@/data/supabase"
 import { useApp } from "@/state/app"
 import { ConductNote } from "@/components/conduct"
 import { needsConductNote, requestSelection } from "@/shared"
@@ -32,6 +34,8 @@ export default function ServiceScreen() {
   const minTotal = Math.max(0, Number(params.minTotal) || 0)
   const maxTotal = Math.max(0, Number(params.maxTotal) || 0)
   const priceOk = (total: number) => total >= minTotal && (!maxTotal || total <= maxTotal)
+  // One count per visit, under a random id (lib/growth.ts on the web).
+  React.useEffect(() => { void rpc("note_marketplace_step", { p_flow: Crypto.randomUUID(), p_step: "service_viewed" }).catch(() => {}) }, [id])
   const app = useApp()
   const { width } = useWindowDimensions()
   const template = getTemplate(id)

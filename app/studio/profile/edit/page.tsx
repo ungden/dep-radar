@@ -18,6 +18,7 @@ import { verticalOf } from "@/lib/catalog"
 import { actions, useAct } from "@/lib/client-actions"
 import { proView, servicesOf, useApp, useRefresh } from "@/lib/store"
 import { uploadImage } from "@/lib/uploads"
+import { suggestedBio } from "@/lib/partner"
 import { SPA, SPA_AMENITIES, MAX_SPA_BEDS } from "@/lib/spa"
 import { cn, todayISO } from "@/lib/utils"
 import { DEFAULT_WORKING_WINDOWS } from "@/lib/working-hours"
@@ -55,7 +56,8 @@ function ProfileEditor() {
 
   const [displayName, setDisplayName] = React.useState(pro.name)
   const [title, setTitle] = React.useState(pro.title)
-  const [bio, setBio] = React.useState(pro.bio)
+  // An empty introduction starts from what they already told us; they edit it, then save.
+  const [bio, setBio] = React.useState(pro.bio || suggestedBio(pro))
   const [studio, setStudio] = React.useState(pro.studioAddress ?? "")
   const [homeService, setHomeService] = React.useState(pro.homeService)
   const [maxTravelKm, setMaxTravelKm] = React.useState(pro.maxTravelKm)
@@ -78,6 +80,7 @@ function ProfileEditor() {
   const hasService = servicesOf(state, proId).length > 0
   // A post the review hid does not count, as in the database.
   const hasWork = state.myWorks.some((w) => !w.hiddenReason)
+  const hasPhoto = Boolean(pro.avatar)
   const hours = useWorkingWeek()
 
   const save = async () => {
@@ -104,13 +107,13 @@ function ProfileEditor() {
   return (
     <div className="space-y-5">
       <PartnerProgress />
-      <Link href="/studio/onboarding" className="text-body text-accent underline">Sửa nghề và khu vực phục vụ</Link>
-      <Card className="flex items-center gap-4 p-4">
-        <span className="relative">
+      <Link href="/studio/onboarding" className="mb-3 inline-block text-body text-accent underline">Sửa nghề và khu vực phục vụ</Link>
+      <Card id="anh-dai-dien" className="flex scroll-mt-20 items-center gap-4 p-4">
+        <span className="relative shrink-0">
           {avatar ? (
-            <Image src={avatar} alt="" width={64} height={64} className="size-16 rounded-full object-cover" />
+            <Image src={avatar} alt="" width={96} height={96} className="size-24 rounded-full object-cover" />
           ) : (
-            <Avatar name={displayName} tone={pro.tone} size={64} />
+            <Avatar name={displayName} tone={pro.tone} size={96} />
           )}
           <label className="absolute -bottom-1 -right-1 inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-accent text-white">
             <Camera className="size-5" />
@@ -123,8 +126,14 @@ function ProfileEditor() {
                 const file = e.target.files?.[0]
                 if (!file) return
                 setBusy(true)
+                setError(null)
                 try {
-                  setAvatar(await uploadImage("avatars", file))
+                  // Saved at once: a photo that waits for "Lưu hồ sơ" further down is easily lost.
+                  const path = await uploadImage("avatars", file)
+                  const result = await saveProProfile({ avatarPath: path })
+                  if (!result.ok) throw new Error(result.error)
+                  setAvatar(path)
+                  refresh()
                 } catch (err) {
                   setError(err instanceof Error ? err.message : "Tải ảnh không thành công.")
                 }
@@ -134,7 +143,8 @@ function ProfileEditor() {
           </label>
         </span>
         <div className="min-w-0 flex-1 text-body text-ink-soft">
-          Ảnh đại diện rõ mặt giúp khách yên tâm hơn khi mở cửa cho người lạ.
+          <p className="font-semibold text-ink">{avatar ? "Ảnh đại diện" : "Thêm ảnh đại diện"}</p>
+          <p>{spa ? "Ảnh mặt tiền hoặc không gian spa, để khách nhận ra khi tới." : "Ảnh rõ mặt giúp khách yên tâm khi mở cửa cho người lạ."}{avatar ? "" : " Cần có ảnh này để gửi duyệt."}</p>
         </div>
       </Card>
 
@@ -151,7 +161,7 @@ function ProfileEditor() {
         <input className={inputClass} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
       </Field>
 
-      <Field label="Giới thiệu" hint="Bạn làm mạnh kiểu gì, dùng sản phẩm gì, khách thường khen điều gì.">
+      <Field label="Giới thiệu" hint={pro.bio ? "Bạn làm mạnh kiểu gì, dùng sản phẩm gì, khách thường khen điều gì." : "Câu này viết sẵn từ nghề và khu vực của bạn. Sửa theo ý bạn rồi bấm Lưu hồ sơ."}>
         <textarea
           rows={4}
           className={cn(inputClass, "resize-none")}
@@ -251,7 +261,7 @@ function ProfileEditor() {
         {busy ? "Đang lưu…" : "Lưu hồ sơ"}
       </Button>
 
-      <PublishBox hasService={hasService} hasWork={hasWork} hours={hours} />
+      <PublishBox hasService={hasService} hasPhoto={hasPhoto} hasWork={hasWork} hours={hours} bio={bio} />
     </div>
   )
 }
@@ -386,7 +396,7 @@ type WorkingWeek = ReturnType<typeof useWorkingWeek>
  * review (the database makes it 'pending'); the answer usually comes in a
  * minute or two, so the box looks again on its own while it waits.
  */
-function PublishBox({ hasService, hasWork, hours }: { hasService: boolean; hasWork: boolean; hours: WorkingWeek }) {
+function PublishBox({ hasService, hasPhoto, hasWork, hours, bio }: { hasService: boolean; hasPhoto: boolean; hasWork: boolean; hours: WorkingWeek; bio: string }) {
   const studioBookingOpen = useApp().platform?.studioBookingOpen ?? false
 
   const state = useApp()
@@ -421,11 +431,12 @@ function PublishBox({ hasService, hasWork, hours }: { hasService: boolean; hasWo
   const locationReady = Boolean((pro.homeService && pro.kind !== "spa") || ((studioBookingOpen || pro.kind === "spa") && pro.studioAddress?.trim()))
   // Identity is asked before the profile is shown (lib/launch.ts); a pending case may be sent, it goes live once verified.
   const identityReady = !IDENTITY_REQUIRED_FOR_PARTNERS || pro.identity === "verified" || pro.identity === "pending"
-  const ready = hasService && hasWork && hoursReady && locationReady && identityReady
+  const ready = hasService && hasPhoto && hoursReady && locationReady && identityReady
   const items: [boolean, string, string][] = [
-    [locationReady, "Nơi phục vụ đã lưu: tại nhà khách hoặc studio", "#noi-phuc-vu"],
+    // Home service is on from the start for a freelancer; only say so when something is missing.
+    ...(locationReady ? [] : [[false, pro.kind === "spa" ? "Địa chỉ spa" : "Nơi phục vụ: lưu lại phần nơi phục vụ ở trên", "#noi-phuc-vu"] as [boolean, string, string]]),
     [hasService, "Ít nhất một dịch vụ đang bật, có giá", "/studio/services"],
-    [hasWork, "Ít nhất một ảnh tác phẩm", "/studio/works"],
+    [hasPhoto, "Ảnh đại diện", "#anh-dai-dien"],
     ...(IDENTITY_REQUIRED_FOR_PARTNERS
       ? [
           [
@@ -496,6 +507,7 @@ function PublishBox({ hasService, hasWork, hours }: { hasService: boolean; hasWo
           ))}
         </ul>
       )}
+      {!pending && !hasWork && <p className="mt-2 text-meta text-ink-soft">Không bắt buộc: <Link href="/studio/works" className="text-accent underline underline-offset-2">đăng ảnh việc bạn đã làm</Link>. Khách thường xem ảnh trước khi chọn.</p>}
       {error && (
         <p role="alert" className="mt-2 text-label text-danger">
           {error}
@@ -510,6 +522,14 @@ function PublishBox({ hasService, hasWork, hours }: { hasService: boolean; hasWo
           onClick={async () => {
             setBusy(true)
             setError(null)
+            // The introduction they see above goes with the profile, even without pressing "Lưu hồ sơ".
+            if (!pro.published && bio.trim() !== pro.bio) {
+              const saved = await saveProProfile({ bio: bio.trim() })
+              if (!saved.ok) {
+                setBusy(false)
+                return setError(saved.error)
+              }
+            }
             const result = pro.published ? await saveProProfile({ published: false }) : await submitPartnerProfile(agreed)
             setBusy(false)
             if (!result.ok) return setError(result.error)

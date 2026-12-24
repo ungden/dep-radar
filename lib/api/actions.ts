@@ -1,5 +1,6 @@
 "use server"
 
+import type { MarketplaceStep } from "@/lib/growth"
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { after } from "next/server"
@@ -977,7 +978,7 @@ export async function partnerAppointments() {
   return (data as unknown as Appointment[]).filter((s) => ["pending", "confirmed", "in_progress", "completed"].includes(s.booking.status)).map((s) => ({ ...s, serviceName: s.booking.service_contract.serviceName }))
 }
 
-export async function noteMarketplaceStep(flow: string, step: "opened" | "slot_chosen" | "confirmation" | "failed" | "created") {
+export async function noteMarketplaceStep(flow: string, step: MarketplaceStep) {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(flow)) return
   const client = await supabaseServer()
   await client.rpc("note_marketplace_step" as never, { p_flow: flow, p_step: step } as never)

@@ -27,6 +27,7 @@ export interface ProfileFacts {
   activeServices: number
   hasHours: boolean
   visibleWorks: number
+  hasAvatar: boolean
   /** Photos that are not the partner's own upload to our storage. */
   foreignPhotos: number
   /** Photos of their own that no longer open (deleted, broken). */
@@ -40,7 +41,7 @@ export const RULE_REASONS = {
   identity: "Xác minh danh tính (CCCD 2 mặt và ảnh chân dung cầm CCCD) trước khi hồ sơ hiện với khách: Studio → Xác minh danh tính.",
   noService: "Bật ít nhất một dịch vụ và chọn mức giá (Dịch vụ & bảng giá).",
   noHours: "Lưu giờ làm việc trong tuần (Hồ sơ → Giờ làm việc).",
-  noWork: "Đăng ít nhất một ảnh việc bạn đã làm (Tác phẩm).",
+  noPhoto: "Thêm ảnh đại diện để khách biết ai sẽ đến (Hồ sơ → Ảnh đại diện).",
   noName: "Điền tên hiển thị để khách biết gọi bạn là gì.",
   contact:
     "Bỏ số điện thoại, email, đường link, Zalo/Facebook khỏi tên, tiêu đề và phần giới thiệu: khách liên hệ và đặt lịch qua 360dep.",
@@ -71,7 +72,8 @@ export function profileRuleProblems(f: ProfileFacts): string[] {
   }
   if (f.activeServices === 0) problems.push(RULE_REASONS.noService)
   if (!f.hasHours) problems.push(RULE_REASONS.noHours)
-  if (f.visibleWorks === 0) problems.push(RULE_REASONS.noWork)
+  // Work photos are optional. App versions up to 1.6.1 cannot add a profile photo, so a work photo is enough there.
+  if (!f.hasAvatar && f.visibleWorks === 0) problems.push(RULE_REASONS.noPhoto)
   if (f.displayName.trim().length < 2) problems.push(RULE_REASONS.noName)
   if (hasContactInfo(`${f.displayName}\n${f.title}\n${f.bio}`)) problems.push(RULE_REASONS.contact)
   if (f.bannedWords) problems.push(RULE_REASONS.banned)
@@ -102,7 +104,7 @@ export function combineProfileDecision(rules: string[], ai: ProfileVerdict | nul
           reasons: rules,
           summary: `Chưa có AI, duyệt theo quy tắc: còn ${rules.length} điều cần sửa.`,
         }
-      : { decision: "approved", reasons: [], summary: "Chưa có AI, duyệt theo quy tắc: đủ dịch vụ, giờ làm, tác phẩm." }
+      : { decision: "approved", reasons: [], summary: "Chưa có AI, duyệt theo quy tắc: đủ dịch vụ, giờ làm, ảnh." }
   }
   if (ai.decision === "rejected") {
     return { decision: "rejected", reasons: dedupe([...ai.reasons, ...rules]), summary: ai.summary }

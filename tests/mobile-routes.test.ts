@@ -11,6 +11,14 @@ describe("links in notifications", () => {
     expect(routeForLink(`${host}/studio/jobs`)).toBe("/studio/viec-moi")
   })
 
+  it("open the part of the profile the reminder is about", () => {
+    expect(routeForLink("/studio/services")).toBe("/ho-so-doi-tac?step=1")
+    expect(routeForLink("/studio/profile/edit#gio-lam")).toBe("/ho-so-doi-tac?step=3")
+    expect(routeForLink("https://www.360dep.vn/studio/profile/edit#anh-dai-dien")).toBe("/ho-so-doi-tac?step=4")
+    expect(routeForLink("/studio/profile/edit#mo-ho-so")).toBe("/ho-so-doi-tac?step=5")
+    expect(routeForLink("/studio/profile/edit")).toBe("/ho-so-doi-tac?step=0")
+  })
+
   it("leaves other sites to the browser", () => {
     expect(routeForLink(`https://example.com/bookings/${id}`)).toBeNull()
   })

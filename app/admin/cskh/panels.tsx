@@ -81,6 +81,7 @@ export type Read = <T>(action: string, p: Record<string, unknown>) => Promise<T>
 const tabs = {
   desk: "Lịch cần xử lý",
   cases: "Gọi lại & giao ca",
+  growth: "Phễu & đối tác kẹt",
   dispatch: "Điều phối",
   ledger: "Đối soát QR",
   insights: "Kinh doanh & rủi ro",

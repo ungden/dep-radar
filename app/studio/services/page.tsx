@@ -113,7 +113,17 @@ function ServicesManager() {
         })}
       </ul>
 
-      <ButtonLink href="/studio/profile/edit#noi-phuc-vu" className="mt-5">Tiếp tục: nơi phục vụ & giờ làm</ButtonLink>
+      {listings.length === 0 ? (
+        <Card className="p-6 text-center">
+          <p className="font-semibold">Thêm dịch vụ đầu tiên</p>
+          <p className="mx-auto mt-1 max-w-md text-body text-ink-soft">Chọn một dịch vụ bạn làm quen tay nhất và mức giá của bạn. Thêm dịch vụ khác lúc nào cũng được.</p>
+          <Button className="mt-4" onClick={() => setAdding(true)} disabled={!available.length}>
+            <Plus className="size-4" /> Chọn dịch vụ
+          </Button>
+        </Card>
+      ) : (
+        !pro.published && <ButtonLink href="/studio/profile/edit#gio-lam" className="mt-5">Tiếp tục: {isSpa(pro) ? "giờ mở cửa" : "giờ làm"}</ButtonLink>
+      )}
       {editing && <PriceEditor templateId={editing} onClose={() => setEditing(null)} />}
       {adding && (
         <Sheet open title="Thêm dịch vụ từ danh mục" onClose={() => setAdding(false)}>

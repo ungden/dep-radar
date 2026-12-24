@@ -560,7 +560,7 @@ begin
       'cart_slots', 'cart_quote', 'create_cart_booking',
       -- a spa's start times with the beds left (20261108100000)
       'cart_slot_beds',
-      'add_customer_note', 'support_desk', 'support_marketplace_signals', 'note_marketplace_step',
+      'add_customer_note', 'support_desk', 'support_marketplace_signals','support_growth', 'note_marketplace_step',
       'booking_checkout', 'request_booking_cashout', 'admin_booking_money', 'support_assisted_booking', 'claim_campaign_voucher', 'admin_voucher_campaign',
       'unregister_push_token', 'register_push_token_v2', 'create_cart_booking_once', 'desk_operations'
     ]);
@@ -2227,8 +2227,15 @@ begin
   -- A draft two days old is due a reminder; the one just sent counts.
   update public.pros set published = false, review_status = 'draft', review_requested_at = null,
     created_at = now() - interval '2 days' where id = newbie;
+  -- A service without a price keeps the submit button locked, so the reminder must not say it is done.
   assert exists (select 1 from public.ai_followup_facts(500) f where f.pro_id = newbie and f.kind = 'setup' and f.prior = 1
-                 and f.has_service and f.has_hours and f.has_work), 'the setup reminder facts are wrong';
+                 and not f.has_service and not f.has_photo and f.has_place and f.has_hours and f.has_work), 'the setup reminder calls an unfinished profile ready';
+  insert into public.pro_service_prices (pro_id, template_id, variant_id, price)
+    select newbie, v.template_id, v.id, v.price_tiers[1] from public.service_variants v where v.template_id = tpl limit 1
+    on conflict do nothing;
+  update public.pros set avatar_path = newbie || '/avatar.jpg' where id = newbie;
+  assert exists (select 1 from public.ai_followup_facts(500) f where f.pro_id = newbie
+                 and f.has_service and f.has_place and f.has_hours and f.has_photo), 'the setup reminder facts are wrong';
 
   raise notice 'leaving takes the log with the account';
   perform set_config('request.jwt.claim.sub', newbie::text, true);

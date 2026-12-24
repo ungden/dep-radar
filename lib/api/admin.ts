@@ -640,6 +640,7 @@ export interface ProfileQueueItem {
   previousNote: string | null
   services: { name: string; price: number }[]
   hours: string
+  avatar: string | null
   /** Visible posts' photos, newest first. */
   photos: string[]
   /** The AI's suggestion for this request; null until it has answered. */
@@ -652,7 +653,7 @@ export async function profileQueue(): Promise<ProfileQueueItem[]> {
   const supabase = await supabaseServer()
   const { data: pros, error } = await supabase
     .from("pros")
-    .select("id, slug, display_name, title, bio, highlights, categories, city, district, created_at, review_requested_at, review_note")
+    .select("id, slug, display_name, avatar_path, title, bio, highlights, categories, city, district, created_at, review_requested_at, review_note")
     .eq("review_status", "pending")
     .is("suspended_at", null)
     .order("review_requested_at", { ascending: true, nullsFirst: true })
@@ -701,6 +702,7 @@ export async function profileQueue(): Promise<ProfileQueueItem[]> {
         .filter((x) => x.pro_id === p.id && active.has(`${x.pro_id}/${x.template_id}`))
         .map((x) => ({ name: serviceName(x.template_id, x.variant_id), price: x.price })),
       hours: hoursSummary((hours.data ?? []).filter((h) => h.pro_id === p.id)),
+      avatar: p.avatar_path || null,
       photos: (works.data ?? []).filter((w) => w.pro_id === p.id).flatMap((w) => (w.image_paths ?? []).slice(0, 1)).slice(0, 8),
       ai: latest
         ? { decision: latest.decision, reasons: latest.reasons ?? [], summary: latest.summary ?? "", model: latest.model, createdAt: latest.created_at }

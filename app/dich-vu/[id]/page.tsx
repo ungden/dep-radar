@@ -6,6 +6,8 @@ import { notFound } from "next/navigation"
 import { categoryLabel, getTemplate, openCategory } from "@/lib/catalog"
 import { priceBand } from "@/lib/trade"
 import { formatPrice } from "@/lib/utils"
+import { serviceLocationOpen } from "@/lib/launch"
+import { serializeJsonLd, serviceJsonLd } from "@/lib/json-ld"
 import { ServiceView } from "./service-view"
 
 type Params = Promise<{ id: string }>
@@ -28,5 +30,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function ServicePage({ params }: { params: Params }) {
   const template = getTemplate((await params).id)
   if (!template) notFound()
-  return <Suspense fallback={<PageSkeleton />}><ServiceView templateId={template.id} /></Suspense>
+  return <>
+    {openCategory(template.category) && serviceLocationOpen(template) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(serviceJsonLd(template)) }} />}
+    <Suspense fallback={<PageSkeleton />}><ServiceView templateId={template.id} /></Suspense>
+  </>
 }

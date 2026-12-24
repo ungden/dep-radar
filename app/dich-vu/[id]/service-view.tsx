@@ -2,6 +2,7 @@
 
 import { isSpa, serviceLocationOpen } from "@/lib/launch"
 
+import * as React from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -15,6 +16,7 @@ import { VerifiedMark } from "@/components/trust"
 import { Avatar, ButtonLink, PageHeader } from "@/components/ui"
 import { CategoryIcon } from "@/components/category-icon"
 import { ConductNote } from "@/components/conduct"
+import { noteMarketplaceStep } from "@/lib/api/actions"
 import { needsConductNote } from "@/lib/conduct"
 import { CATEGORY_TINTS } from "@/lib/design/category-icons"
 import { categoryPhoto } from "@/lib/design/photos"
@@ -35,6 +37,10 @@ export function ServiceView({ templateId }: { templateId: string }) {
   const template = getTemplate(templateId)!
   const params = useSearchParams()
   const router = useRouter()
+  // One count per visit, under a random id (lib/growth.ts).
+  React.useEffect(() => {
+    if (typeof crypto.randomUUID === "function") void noteMarketplaceStep(crypto.randomUUID(), "service_viewed").catch(() => {})
+  }, [templateId])
   const cityParam = params.get("city")
   const city = cityParam === "all" ? null : cityParam ?? state.city
   const maxPrice = Math.max(0, Number(params.get("price")) || 0)

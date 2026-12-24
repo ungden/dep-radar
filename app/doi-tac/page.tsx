@@ -135,9 +135,9 @@ export default function PartnerPage() {
 
       <section className="mt-12 rounded-[var(--radius-xl)] bg-highlight-soft p-6 md:flex md:items-center md:justify-between md:gap-8 md:p-10">
         <div className="max-w-xl">
-          <h2 className="font-display text-[26px] font-semibold leading-tight tracking-tight md:text-[32px]">Bắt đầu trong sáu bước</h2>
+          <h2 className="font-display text-[26px] font-semibold leading-tight tracking-tight md:text-[32px]">Bắt đầu trong năm bước</h2>
           <p className="mt-2 text-body text-ink-soft">
-            Đăng nhập hoặc tạo tài khoản, rồi lưu đủ sáu bước: nghề, dịch vụ và giá, nơi phục vụ, giờ làm, tác phẩm và xác nhận chính sách.
+            Đăng nhập hoặc tạo tài khoản, rồi làm năm bước: nghề và khu vực, dịch vụ và giá, giờ làm, ảnh đại diện, xác nhận chính sách.
             Gửi hồ sơ để duyệt; khi được duyệt, bật nhận khách mới lúc bạn sẵn sàng.
           </p>
           <p className="mt-3 text-meta text-muted">

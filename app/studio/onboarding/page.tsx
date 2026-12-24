@@ -6,6 +6,7 @@ import { WardSelect } from "@/components/ward-select"
 import { Button, Field, PageHeader, inputClass } from "@/components/ui"
 import { SPA_CATEGORIES } from "@/lib/spa"
 import { CATEGORIES, OPEN_VERTICALS } from "@/lib/catalog"
+import { suggestedTitle } from "@/lib/partner"
 import { fetchPartnerSetup, saveProProfile } from "@/lib/api/actions"
 import { becomePro } from "@/lib/auth/actions"
 import { CITIES, districtsOf } from "@/lib/geo"
@@ -17,7 +18,7 @@ import { PartnerProgress } from "@/components/partner-progress"
 
 /**
  * Opening a freelancer profile. Deliberately short: a profile stays unlisted
- * until it has a service with a price, working hours and a photo of real work,
+ * until it has a service with a price, working hours and a profile photo,
  * so asking for all of that up front would only lose people at step one.
  * The hours are saved here with defaults; the rest is the studio checklist.
  */
@@ -31,10 +32,12 @@ function OnboardingForm() {
   const [spaAddress, setSpaAddress] = React.useState("")
   const spa = kind === "spa"
   const { session } = useApp()
-  const [title, setTitle] = React.useState("")
+  // Null until they type: the line is written from the jobs they pick.
+  const [ownTitle, setTitle] = React.useState<string | null>(null)
   const [city, setCity] = React.useState(CITIES[0])
   const [district, setDistrict] = React.useState("")
   const [categories, setCategories] = React.useState<CategoryId[]>([])
+  const title = ownTitle ?? suggestedTitle(categories, spa)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
 
@@ -55,7 +58,7 @@ function OnboardingForm() {
       {session?.proId && <PartnerProgress />}
       <PageHeader title="Mở hồ sơ đối tác" back />
       <p className="text-body text-ink-soft">
-        Chọn nghề và khu vực để tạo bản nháp. Sau đó chọn gói và mức giá, nơi phục vụ, xác nhận giờ làm và đăng tác phẩm trước khi gửi duyệt.
+        Chọn nghề và khu vực trước. Sau đó chỉ còn chọn giá, xác nhận giờ làm và thêm ảnh đại diện là gửi duyệt được.
       </p>
 
       <form
@@ -131,7 +134,7 @@ function OnboardingForm() {
           )}
         </div>
 
-        <Field label="Dòng giới thiệu dưới tên" hint="Khách thấy dòng này ngay dưới tên bạn. Sửa được sau.">
+        <Field label="Dòng giới thiệu dưới tên" hint="Viết sẵn theo nghề bạn chọn, sửa lúc nào cũng được.">
           <input
             className={inputClass}
             value={title}

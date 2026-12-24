@@ -49,6 +49,7 @@ function ProfileCard({ item, run }: { item: ProfileQueueItem; run: Run }) {
   const [missing, setMissing] = React.useState(false)
   const suggestion = item.ai ? SUGGESTION[item.ai.decision] : null
   const photos = item.photos.filter(storagePhoto)
+  const avatar = item.avatar && storagePhoto(item.avatar) ? item.avatar : null
 
   const decide = async (decision: "approved" | "changes_requested" | "rejected") => {
     const text = note.trim()
@@ -107,6 +108,17 @@ function ProfileCard({ item, run }: { item: ProfileQueueItem; run: Run }) {
           )}
 
           <section className="min-w-0">
+            <h4 className="mb-1.5 text-label font-medium uppercase tracking-wide text-muted">Ảnh đại diện</h4>
+            {avatar ? (
+              <a href={avatar} target="_blank" rel="noreferrer" className="relative block size-24 overflow-hidden rounded-md bg-subtle ring-1 ring-line">
+                <Image src={avatar} alt={`Ảnh đại diện của ${item.name}`} fill sizes="96px" className="object-cover" />
+              </a>
+            ) : (
+              <p className="text-meta text-muted">Chưa có ảnh đại diện.</p>
+            )}
+          </section>
+
+          <section className="min-w-0">
             <h4 className="mb-1.5 text-label font-medium uppercase tracking-wide text-muted">Tác phẩm ({photos.length})</h4>
             {photos.length > 0 ? (
               <div className="no-scrollbar flex gap-2 overflow-x-auto">
@@ -117,7 +129,7 @@ function ProfileCard({ item, run }: { item: ProfileQueueItem; run: Run }) {
                 ))}
               </div>
             ) : (
-              <p className="text-meta text-muted">Không có ảnh tải lên trong kho của 360đẹp để xem trước. Mở hồ sơ để xem.</p>
+              <p className="text-meta text-muted">Chưa đăng ảnh tác phẩm nào (không bắt buộc).</p>
             )}
           </section>
 

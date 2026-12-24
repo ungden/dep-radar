@@ -4,7 +4,7 @@ import * as SecureStore from "expo-secure-store"
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet"
 import { Stack, router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router"
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, TextInput, View, useWindowDimensions } from "react-native"
-import { SPA, bedsLeftLabel, isSpa, listingLocationOpen, spaDirectionsLink, providerLocationOpen, appointmentAt, CITIES, POLICY, buildQuote, cartItems, cartLineKey, cartMinutes, cartOrder, cartProblem, districtsOf, getTemplate, getVariant, isUrgent, perUnitSuffix, serviceDuration, toggleCartLine, travelDistanceKm, serviceQuantity, type CartLine, type PriceQuote } from "@/shared"
+import { SPA, bedsLeftLabel, isSpa, listingLocationOpen, spaDirectionsLink, providerLocationOpen, appointmentAt, CITIES, POLICY, buildQuote, cartItems, cartLineKey, cartMinutes, cartOrder, cartProblem, districtsOf, getTemplate, getVariant, isUrgent, perUnitSuffix, serviceDuration, toggleCartLine, travelDistanceKm, serviceQuantity, type CartLine, type MarketplaceStep, type PriceQuote } from "@/shared"
 import { takeLastSavedAddress } from "@/data/addresses"
 import { rpc } from "@/data/supabase"
 import { toTimestamptz } from "@/data/format"
@@ -168,7 +168,7 @@ function BookingFlow() {
   const picked = time ? daySlots?.find((s) => Date.parse(s.startsAt) === Date.parse(time.startsAt)) ?? null : null
 
   const signalId = React.useRef<string | null>(null)
-  const signal = React.useCallback((stage: "opened" | "slot_chosen" | "confirmation" | "failed" | "created") => {
+  const signal = React.useCallback((stage: MarketplaceStep) => {
     signalId.current ??= Crypto.randomUUID()
     void rpc("note_marketplace_step", { p_flow: signalId.current, p_step: stage }).catch(() => {})
   }, [])
@@ -246,7 +246,7 @@ function BookingFlow() {
 
   const submit = async () => {
     if (submitting.current) return
-    if (!app.uid) return router.push("/login")
+    if (!app.uid) { signal("login"); return router.push("/login") }
     if (atHome && !address) return addAddress()
     if (!app.me.account?.phone) return router.push("/so-dien-thoai")
     if (!picked) return

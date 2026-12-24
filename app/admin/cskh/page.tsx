@@ -7,6 +7,8 @@ import { LiveRefresh } from "../queue"
 import { Lookup } from "./controls"
 import { Navigation, navigation, Pages, Panels, type Params, type Access, type Read } from "./panels"
 import { CustomerNote } from "./customer-note"
+import { Growth } from "./growth"
+import type { GrowthReport } from "@/lib/growth"
 
 export const dynamic = "force-dynamic"
 export const metadata: Metadata = { title: "Bàn CSKH", robots: { index: false, follow: false } }
@@ -44,6 +46,17 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
   const entry=navigation(access.role).find(x=>x[0]===tab)
   if(!entry) notFound()
   const nav=<Navigation tab={tab} role={access.role}/>
+  if (tab === "growth") {
+    const days = params.days === "7" ? 7 : 30
+    const { data, error } = await client.rpc("support_growth" as never, { p_days: days } as never)
+    if (error?.code === "42501") notFound()
+    if (error) throw new Error("Chưa tải được dữ liệu vận hành.")
+    return <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 md:px-8">
+      {nav}
+      <h1 className="text-[30px] font-bold">{entry[1]}</h1>
+      <Growth report={data as GrowthReport} days={days} />
+    </main>
+  }
   if(tab!=="desk")return <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 md:px-8">
     {nav}
     <h1 className="text-[30px] font-bold">{entry[1]}</h1>

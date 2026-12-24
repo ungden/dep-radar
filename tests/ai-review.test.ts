@@ -21,6 +21,7 @@ const complete: ProfileFacts = {
   activeServices: 2,
   hasHours: true,
   visibleWorks: 3,
+  hasAvatar: true,
   foreignPhotos: 0,
   missingPhotos: 0,
   bannedWords: false,
@@ -37,8 +38,13 @@ describe("profile rules", () => {
   })
 
   it("names every missing requirement", () => {
-    const problems = profileRuleProblems({ ...complete, activeServices: 0, hasHours: false, visibleWorks: 0, displayName: " " })
-    expect(problems).toEqual([RULE_REASONS.noService, RULE_REASONS.noHours, RULE_REASONS.noWork, RULE_REASONS.noName])
+    const problems = profileRuleProblems({ ...complete, activeServices: 0, hasHours: false, visibleWorks: 0, hasAvatar: false, displayName: " " })
+    expect(problems).toEqual([RULE_REASONS.noService, RULE_REASONS.noHours, RULE_REASONS.noPhoto, RULE_REASONS.noName])
+  })
+
+  it("asks for one photo: of the partner, or of their work from app versions that cannot add one", () => {
+    expect(profileRuleProblems({ ...complete, visibleWorks: 0 })).toEqual([])
+    expect(profileRuleProblems({ ...complete, hasAvatar: false })).toEqual([])
   })
 
   it("does not ask for identity while verification is held back", () => {
@@ -243,8 +249,9 @@ describe("reminders", () => {
     createdAt: daysAgo(1.5),
     since: daysAgo(1.5),
     hasService: true,
+    hasPlace: true,
     hasHours: false,
-    hasWork: false,
+    hasPhoto: false,
     balance: 0,
     prior: 0,
     lastAt: null,
@@ -287,15 +294,23 @@ describe("reminders", () => {
   it("lists what is missing and links the first step", () => {
     const message = followUpMessage(setup({}))
     expect(message.title).toBe("Còn 3 bước để khách thấy hồ sơ của bạn")
-    expect(message.body).toContain("lưu giờ làm việc, đăng một ảnh việc bạn đã làm")
+    expect(message.body).toContain("lưu giờ làm việc, thêm ảnh đại diện")
     expect(message.link).toBe("/studio/profile/edit#gio-lam")
-    expect(message.reasons).toContain("Chưa bấm “Mở hồ sơ”")
+    expect(message.reasons).toContain("Chưa gửi duyệt")
   })
 
   it("asks only for the button when everything is there", () => {
-    const message = followUpMessage(setup({ hasHours: true, hasWork: true }))
-    expect(message.title).toMatch(/chỉ còn bấm “Mở hồ sơ”/)
+    const message = followUpMessage(setup({ hasHours: true, hasPhoto: true }))
+    expect(message.title).toMatch(/chỉ còn bấm gửi duyệt/)
     expect(message.link).toBe("/studio/profile/edit#mo-ho-so")
+  })
+
+  it("never says everything is ready while a step is missing", () => {
+    // 12/2026: two partners were told so three times with the button still locked.
+    for (const missing of [{ hasPlace: false }, { hasHours: false }, { hasPhoto: false }, { hasService: false }]) {
+      const message = followUpMessage(setup({ hasHours: true, hasPhoto: true, ...missing }))
+      expect(message.title).toBe("Còn 2 bước để khách thấy hồ sơ của bạn")
+    }
   })
 
   it("says how much is owed, the Vietnamese way", () => {

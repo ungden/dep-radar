@@ -177,7 +177,7 @@ export async function reviewProfile(proId: string, admin: Admin = supabaseAdmin(
   const { data: pro, error } = await admin
     .from("pros")
     .select(
-      "id, display_name, title, bio, highlights, categories, city, district, identity_status, review_status, review_note",
+      "id, display_name, title, bio, highlights, categories, city, district, identity_status, review_status, review_note, avatar_path",
     )
     .eq("id", proId)
     .maybeSingle()
@@ -236,6 +236,7 @@ export async function reviewProfile(proId: string, admin: Admin = supabaseAdmin(
     activeServices: active.size,
     hasHours: (hours.data ?? []).length > 0,
     visibleWorks: (works.data ?? []).length,
+    hasAvatar: Boolean(pro.avatar_path),
     foreignPhotos: photos.foreign,
     missingPhotos: photos.missing,
     bannedWords: contentBlocked(filter),
@@ -251,6 +252,7 @@ export async function reviewProfile(proId: string, admin: Admin = supabaseAdmin(
     identity_verified: pro.identity_status === "verified",
     services,
     hours: hoursSummary(hours.data ?? []),
+    has_avatar: Boolean(pro.avatar_path),
     work_count: (works.data ?? []).length,
     work_ids: (works.data ?? []).map((w) => w.id),
     photos: photos.urls,
@@ -421,8 +423,9 @@ async function sendFollowUps(admin: Admin, now: Date) {
         createdAt: r.created_at,
         since: r.since,
         hasService: r.has_service,
+        hasPlace: r.has_place,
         hasHours: r.has_hours,
-        hasWork: r.has_work,
+        hasPhoto: r.has_photo,
         balance: r.balance,
         prior: r.prior,
         lastAt: r.last_at,

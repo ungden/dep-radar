@@ -13,7 +13,8 @@ describe("operating staff", () => {
     expect(navigation("support").map(([key]) => key)).toEqual(["desk", "cases"])
     expect(navigation("dispatch").map(([key]) => key)).toEqual(["desk", "cases", "dispatch"])
     expect(navigation("finance").map(([key]) => key)).toEqual(["ledger"])
-    expect(navigation("admin")).toHaveLength(6)
+    expect(navigation("admin").map(([key]) => key)).toContain("growth")
+    expect(navigation("admin")).toHaveLength(7)
   })
 
   const render = async (tab: string, result: unknown) => {

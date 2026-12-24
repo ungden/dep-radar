@@ -13,26 +13,31 @@ import { messageFor, supabase, type Result } from "./supabase"
 const MAX_EDGE = 1600
 const QUALITY = 0.85
 
-export async function reencodePhoto(uri: string, width: number, height: number): Promise<string> {
-  const scale = Math.min(1, MAX_EDGE / Math.max(width || MAX_EDGE, height || MAX_EDGE))
+export async function reencodePhoto(uri: string, width: number, height: number, maxEdge = MAX_EDGE): Promise<string> {
+  const scale = Math.min(1, maxEdge / Math.max(width || maxEdge, height || maxEdge))
   const context = ImageManipulator.manipulate(uri)
-  if (scale < 1) context.resize({ width: Math.round((width || MAX_EDGE) * scale) })
+  if (scale < 1) context.resize({ width: Math.round((width || maxEdge) * scale) })
   const image = await context.renderAsync()
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: QUALITY })
   return saved.uri
 }
 
-export async function uploadPhoto(uid: string, jpegUri: string): Promise<string> {
+export async function uploadPhoto(uid: string, jpegUri: string, bucket: "works" | "avatars" = "works"): Promise<string> {
   const body = await (await fetch(jpegUri)).arrayBuffer()
   // The first path segment is the owner: the storage policies check it.
   const path = `${uid}/${Crypto.randomUUID()}.jpg`
-  const { error } = await supabase.storage.from("works").upload(path, body, {
+  const { error } = await supabase.storage.from(bucket).upload(path, body, {
     contentType: "image/jpeg",
     cacheControl: "31536000",
     upsert: false,
   })
   if (error) throw new Error("Tải ảnh lên không thành công, thử lại nhé.")
-  return supabase.storage.from("works").getPublicUrl(path).data.publicUrl
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl
+}
+
+/** A profile photo is shown small: 600 px, as on the web. */
+export async function uploadAvatar(uid: string, photo: { uri: string; width: number; height: number }): Promise<string> {
+  return uploadPhoto(uid, await reencodePhoto(photo.uri, photo.width, photo.height, 600), "avatars")
 }
 
 /**

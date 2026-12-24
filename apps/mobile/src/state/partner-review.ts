@@ -1,6 +1,8 @@
 import * as React from "react"
 import { useFocusEffect } from "expo-router"
-import { supabase } from "@/data/supabase"
+import { rpc, supabase } from "@/data/supabase"
+import { partnerProgress, type PartnerSetup, type PartnerStep } from "@/shared"
+import { useApp } from "@/state/app"
 
 /**
  * Where the partner profile's review stands (20260929100000): '' while
@@ -27,4 +29,22 @@ export function usePartnerReview(uid: string | null) {
     }, [uid]),
   )
   return review?.uid === uid ? review : null
+}
+
+/** The parts of the profile and which are done, for "Còn 2 bước nữa". Null while loading or offline. */
+export function usePartnerSteps(): PartnerStep[] | null {
+  const { studioBookingOpen } = useApp()
+  const [steps, setSteps] = React.useState<PartnerStep[] | null>(null)
+  useFocusEffect(
+    React.useCallback(() => {
+      let live = true
+      void rpc<PartnerSetup>("partner_setup", {}).then((r) => {
+        if (live && r.ok && r.data.profile) setSteps(partnerProgress(r.data, studioBookingOpen))
+      })
+      return () => {
+        live = false
+      }
+    }, [studioBookingOpen]),
+  )
+  return steps
 }

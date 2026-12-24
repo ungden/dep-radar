@@ -8,11 +8,11 @@ import { FeeCard, useFee } from "@/components/fee-card"
 import { PartnerAppointments } from "@/components/partner-appointments"
 import { PendingBookingCard, UpcomingJobCard } from "@/components/partner-cards"
 import { BedBoard } from "@/components/bed-board"
-import { isSpa, travelDistanceKm } from "@/shared"
+import { isSpa, partnerProgressText, travelDistanceKm } from "@/shared"
 import { StudioHeader } from "@/components/studio-header"
 import { useApp } from "@/state/app"
 import { useNow } from "@/state/keyboard"
-import { usePartnerReview } from "@/state/partner-review"
+import { usePartnerReview, usePartnerSteps } from "@/state/partner-review"
 import { useAsync } from "@/state/use-async"
 import { colors, gutter, hairline, radius } from "@/theme"
 import { Button } from "@/ui/button"
@@ -172,10 +172,12 @@ export default function Today() {
 function ProfileState({ status, note }: { status: string; note: string }) {
   const pending = status === "pending"
   const refused = status === "changes_requested" || status === "rejected"
+  const steps = usePartnerSteps()
+  const next = steps?.find((x) => !x.done)
   return (
     <Card style={{ backgroundColor: refused ? colors.warningSoft : colors.surface, gap: 10 }}>
       <Txt v="title" color={refused ? colors.warning : colors.ink}>
-        {pending ? "Hồ sơ đang chờ duyệt" : refused ? "Hồ sơ cần sửa" : "Hồ sơ chưa xong"}
+        {pending ? "Hồ sơ đang chờ duyệt" : refused ? "Hồ sơ cần sửa" : (steps && partnerProgressText(steps)) || "Hồ sơ chưa xong"}
       </Txt>
       {pending ? (
         <Txt color={colors.inkSoft}>Thường xong trong 24 giờ, 360đẹp báo bạn ngay. Trong lúc chờ, đăng thêm tác phẩm để khách tin bạn hơn.</Txt>
@@ -190,12 +192,12 @@ function ProfileState({ status, note }: { status: string; note: string }) {
             </Txt>
           ))
       ) : (
-        <Txt color={colors.inkSoft}>Làm nốt các bước rồi gửi duyệt. Khách chỉ thấy bạn sau khi hồ sơ được duyệt.</Txt>
+        <Txt color={colors.inkSoft}>{next && next.key !== "submit" ? `Tiếp theo: ${next.label.toLowerCase()}. ` : ""}Khách đặt được ngay khi 360đẹp duyệt xong, thường trong 24 giờ.</Txt>
       )}
       {pending ? (
         <Button label="Đăng tác phẩm" icon="plus" variant="secondary" full onPress={() => router.navigate("/studio/dang")} />
       ) : (
-        <Button label={refused ? "Sửa và gửi duyệt lại" : "Làm tiếp hồ sơ"} full onPress={() => router.push({ pathname: "/ho-so-doi-tac", params: refused ? { step: "5" } : {} })} />
+        <Button label={refused ? "Sửa và gửi duyệt lại" : "Làm tiếp hồ sơ"} full onPress={() => router.push({ pathname: "/ho-so-doi-tac", params: refused ? { step: "5" } : next ? { step: String(next.screen) } : {} })} />
       )}
     </Card>
   )

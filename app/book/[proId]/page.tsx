@@ -20,6 +20,7 @@ import { Avatar, BottomBar, Button, ButtonLink, Card, EmptyState, PageHeader, Sk
 import { getTemplate, getVariant, getVertical, perUnitSuffix, verticalOf, serviceQuantity, serviceDuration } from "@/lib/catalog"
 import { cartDefaultQuantity, cartItems, cartLineKey, cartMinutes, cartOrder, cartProblem, toggleCartLine, type CartLine } from "@/lib/service-cart"
 import { appointmentAt } from "@/lib/appointments"
+import type { MarketplaceStep } from "@/lib/growth"
 import { cartQuote, noteMarketplaceStep } from "@/lib/api/actions"
 import { actions } from "@/lib/client-actions"
 import { formatPhone } from "@/lib/auth/phone"
@@ -267,7 +268,7 @@ function BookingFlow({ proId }: { proId: string }) {
   const canNext = step === 1 ? lines.length > 0 : ready
 
   const signalId = React.useRef<string | null>(null)
-  const signal = React.useCallback((stage: "opened" | "slot_chosen" | "confirmation" | "failed" | "created") => {
+  const signal = React.useCallback((stage: MarketplaceStep) => {
     if (typeof crypto.randomUUID !== "function") return
     signalId.current ??= crypto.randomUUID()
     void noteMarketplaceStep(signalId.current, stage).catch(() => {})
@@ -298,6 +299,7 @@ function BookingFlow({ proId }: { proId: string }) {
     if (submitting.current) return
     setError(null)
     if (!session) {
+      signal("login")
       router.push(`/login?next=${encodeURIComponent(resumeUrl())}`)
       return
     }

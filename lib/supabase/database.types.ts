@@ -2200,6 +2200,8 @@ export type Database = {
           balance: number
           created_at: string
           has_hours: boolean
+          has_photo: boolean
+          has_place: boolean
           has_service: boolean
           has_work: boolean
           kind: string

@@ -105,7 +105,7 @@ export default function SpaList() {
 }
 
 function Toggle({ label, active, onPress, solid }: { label: string; active: boolean; onPress?: () => void; solid?: boolean }) {
-  const bg = solid ? colors.ink : active ? colors.accentSoft : colors.surface
+  const bg = solid ? colors.accent : active ? colors.accentSoft : colors.surface
   const fg = solid ? colors.surface : active ? colors.accentDark : colors.ink
   return (
     <Press
@@ -113,7 +113,7 @@ function Toggle({ label, active, onPress, solid }: { label: string; active: bool
       haptic="select"
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: "center", backgroundColor: bg, borderWidth: hairline, borderColor: solid ? colors.ink : active ? colors.accent : colors.line }}
+      style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: "center", backgroundColor: bg, borderWidth: hairline, borderColor: solid || active ? colors.accent : colors.line }}
     >
       <Txt v="meta" w={600} color={fg}>
         {label}

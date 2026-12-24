@@ -1,15 +1,19 @@
 import * as React from "react"
+import { Image } from "expo-image"
+import * as ImagePicker from "expo-image-picker"
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router"
 import * as WebBrowser from "expo-web-browser"
-import { webLink } from "@/data/links"
 import { ActivityIndicator, ScrollView, TextInput, View } from "react-native"
-import { POLICY, allowsPackageNote, CATEGORIES, CITIES, districtsOf, getTemplate, PACKAGE_NOTE_MAX, partnerTemplatesByCategory, perUnitSuffix, tierLabels, PRICE_LEVEL_NOTE, PARTNER_STEPS, partnerProgress, DEFAULT_WORKING_WINDOWS, IDENTITY_VERIFICATION_OPEN, PARTNER_PLEDGE, SPA, SPA_AMENITIES, SPA_CATEGORIES, MAX_SPA_BEDS, type PartnerSetup, type CategoryId, type ProKind } from "@/shared"
+import { POLICY, allowsPackageNote, CATEGORIES, CITIES, districtsOf, getTemplate, PACKAGE_NOTE_MAX, partnerTemplatesByCategory, perUnitSuffix, tierLabels, PRICE_LEVEL_NOTE, partnerProgress, partnerProgressText, suggestedBio, suggestedTitle, DEFAULT_WORKING_WINDOWS, IDENTITY_VERIFICATION_OPEN, PARTNER_PLEDGE, SPA, SPA_AMENITIES, SPA_CATEGORIES, MAX_SPA_BEDS, type PartnerSetup, type CategoryId, type ProKind } from "@/shared"
+import { imageUrl, webLink } from "@/data/links"
 import { rpc, supabase } from "@/data/supabase"
+import { uploadAvatar } from "@/data/works"
 import { useApp } from "@/state/app"
 import { colors, gutter, radius, fonts, hairline } from "@/theme"
 import { WardPicker } from "@/components/ward-picker"
 import { TimeField } from "@/components/time-field"
 import { Button } from "@/ui/button"
+import { Icon } from "@/ui/icon"
 import { Txt } from "@/ui/text"
 import { Press } from "@/ui/press"
 import { formatPrice } from "@/data/format"
@@ -30,8 +34,10 @@ function PartnerProfileForm() {
   const [setup, setSetup] = React.useState<PartnerSetup | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [title, setTitle] = React.useState("")
-  const [bio, setBio] = React.useState("")
+  // Null until they type: the line is written from the jobs they pick.
+  const [ownTitle, setTitle] = React.useState<string | null>(null)
+  // The same for the introduction: written from what they told us until they change it.
+  const [ownBio, setBio] = React.useState<string | null>(null)
   const [categories, setCategories] = React.useState<CategoryId[]>([])
   const [city, setCity] = React.useState(CITIES[0])
   const [district, setDistrict] = React.useState("")
@@ -68,13 +74,15 @@ function PartnerProfileForm() {
     setSetup(r.data)
     if (!initialized.current && r.data.profile) {
       const p = r.data.profile
-      setTitle(p.title); setBio(p.bio); setCategories(p.categories); setCity(p.city); setDistrict(p.district)
+      setTitle(p.title || null); setCategories(p.categories); setCity(p.city); setDistrict(p.district)
       setHome(p.home_service); setStudio(p.studio_address ?? ""); setRadiusKm(String(p.max_travel_km)); setEquipment(p.equipment ?? "")
       setKind(p.kind === "spa" ? "spa" : "artist"); setSpaName(p.display_name ?? ""); setBeds(String(p.beds ?? 2)); setAmenities(p.amenities ?? [])
+      // An unfinished profile opens where it was left.
+      if (params.step === undefined && !p.published) setStep(partnerProgress(r.data).find((x) => !x.done)?.screen ?? 5)
       setHours(r.data.hours.map((h) => ({ weekday: h.weekday, start: timeLabel(h.startMin), end: timeLabel(h.endMin) })))
     }
     initialized.current = true
-  }, [])
+  }, [params.step])
   useFocusEffect(React.useCallback(() => { if (app.uid) void load() }, [app.uid, load]))
   const mutate = async (fn: string, args: Record<string, unknown>, next?: number): Promise<boolean> => {
     setBusy(true); setError(null)
@@ -87,6 +95,27 @@ function PartnerProfileForm() {
       return true
     } catch { setError("Không lưu được. Thông tin đang nhập vẫn giữ nguyên; thử lại khi có mạng."); return false }
     finally { setBusy(false) }
+  }
+  // Saved as soon as it is chosen, so leaving the screen does not lose it.
+  const pickAvatar = async (camera: boolean) => {
+    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return setError("Bật quyền camera cho 360đẹp trong Cài đặt để chụp ảnh.")
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 1, exif: false }
+    const picked = camera ? await ImagePicker.launchCameraAsync({ ...options, cameraType: ImagePicker.CameraType.front }) : await ImagePicker.launchImageLibraryAsync(options)
+    if (picked.canceled) return
+    setBusy(true); setError(null)
+    try {
+      const url = await uploadAvatar(app.uid!, picked.assets[0])
+      const r = await rpc("save_partner_profile", { p_profile: { avatarPath: url } })
+      if (!r.ok) { setError(r.error); return }
+      await load(); await app.refresh()
+    } catch (e) { setError(e instanceof Error ? e.message : "Tải ảnh không thành công, thử lại nhé.") }
+    finally { setBusy(false) }
+  }
+  const bio = ownBio ?? (setup?.profile ? setup.profile.bio || suggestedBio(setup.profile) : "")
+  const submit = async () => {
+    // The introduction they just read goes with the profile, if it changed.
+    if (bio.trim() !== (setup?.profile?.bio ?? "") && !(await mutate("save_partner_profile", { p_profile: { bio } }))) return
+    await mutate("submit_partner_profile", { p_agree: agree })
   }
   const hideProfile = async () => {
     setBusy(true); setError(null)
@@ -102,12 +131,17 @@ function PartnerProfileForm() {
   if (!setup) return <View style={{ padding: gutter, gap: 12 }}>{error ? <><Txt color={colors.danger}>{error}</Txt><Button label="Thử lại" onPress={() => void load()} /></> : <ActivityIndicator />}</View>
   const tpl = editing ? getTemplate(editing) : null
   const spa = kind === "spa"
+  const title = ownTitle ?? suggestedTitle(categories, spa)
   // A live profile opened on one step is an edit screen, not the sign-up wizard.
   const editOnly = single && Boolean(setup.profile?.published)
   editOnlyRef.current = editOnly
   const steps = partnerProgress(setup, studioBookingOpen)
   const offered = categories.flatMap((c) => partnerTemplatesByCategory(c, studioBookingOpen || spa))
-  const stepLabel = (i: number) => (spa && i === 2 ? "Cơ sở" : spa && i === 3 ? "Giờ mở cửa" : PARTNER_STEPS[i])
+  const at = Math.max(0, steps.findIndex((x) => x.screen === step))
+  const left = partnerProgressText(steps)
+  const avatar = imageUrl(setup.profile?.avatar_path, "avatars")
+  // The next part of the wizard after this one, whatever parts this partner has.
+  const after = (screen: number) => steps.find((x) => x.screen > screen)?.screen ?? 5
   const bedCount = Number(beds)
   const bedsOk = Number.isInteger(bedCount) && bedCount >= 1 && bedCount <= MAX_SPA_BEDS
   // Saving step 0. A new spa is created as a partner first, then told it is a spa.
@@ -129,18 +163,18 @@ function PartnerProfileForm() {
   }
   return <ScrollView ref={scroller} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" style={{ backgroundColor: colors.canvas }} contentContainerStyle={{ padding: gutter, paddingBottom: 80, gap: 18 }}>
     {editOnly ? (
-      <Txt v="h2">{EDIT_TITLE[step] ?? stepLabel(step)}</Txt>
+      <Txt v="h2">{EDIT_TITLE[step] ?? steps[at].label}</Txt>
     ) : (
       <View style={{ gap: 10 }}>
-        <Txt v="meta" color={colors.muted}>Bước {step + 1}/{PARTNER_STEPS.length} · {steps.filter((x) => x.done).length} bước đã xong</Txt>
+        <Txt v="meta" color={colors.muted}>Bước {at + 1}/{steps.length}{setup.profile && left ? ` · ${left}` : ""}</Txt>
         <View style={{ flexDirection: "row", gap: 4 }}>
-          {PARTNER_STEPS.map((label, i) => (
-            <Press key={label} accessibilityRole="button" accessibilityLabel={`Bước ${i + 1}: ${stepLabel(i)}${steps[i].done ? ", đã xong" : ""}`} disabled={busy || (!setup.profile && i > 0)} onPress={() => { setStep(i); setEditing(null) }} style={{ flex: 1, paddingVertical: 8 }}>
-              <View style={{ height: 4, borderRadius: 2, backgroundColor: i === step || steps[i].done ? colors.accent : colors.line, opacity: i === step || !steps[i].done ? 1 : 0.35 }} />
+          {steps.map((x, i) => (
+            <Press key={x.key} accessibilityRole="button" accessibilityLabel={`Bước ${i + 1}: ${x.label}${x.done ? ", đã xong" : ""}`} disabled={busy || (!setup.profile && i > 0)} onPress={() => { setStep(x.screen); setEditing(null) }} style={{ flex: 1, paddingVertical: 8 }}>
+              <View style={{ height: 4, borderRadius: 2, backgroundColor: i === at || x.done ? colors.accent : colors.line, opacity: i === at || !x.done ? 1 : 0.35 }} />
             </Press>
           ))}
         </View>
-        <Txt v="h2">{stepLabel(step)}</Txt>
+        <Txt v="h2">{EXTRA_TITLE[step] && steps[at].screen !== step ? EXTRA_TITLE[step] : steps[at].label}</Txt>
       </View>
     )}
     {error && <Txt color={colors.danger}>{error}</Txt>}
@@ -201,7 +235,7 @@ function PartnerProfileForm() {
         <Button label="Lưu gói & giá" busy={busy} disabled={!Object.keys(prices).length} onPress={async () => { if (await mutate("save_pro_service", { p_template: tpl.id, p_prices: prices, p_active: true, ...(allowsPackageNote(tpl) ? { p_notes: Object.fromEntries(Object.keys(prices).map((id) => [id, (notes[id] ?? "").trim()])) } : {}) })) backToList(tpl.id) }} />
         <Button label="Về danh sách dịch vụ" variant="ghost" onPress={() => backToList(tpl.id)} />
       </>}
-      {editOnly ? null : <Button label="Tiếp tục: nơi phục vụ" disabled={!setup.services.some((x) => x.active)} onPress={() => { setEditing(null); setStep(2) }} />}
+      {editOnly ? null : <Button label={spa ? "Tiếp tục: giường và tiện nghi" : "Tiếp tục: giờ làm"} disabled={!setup.services.some((x) => x.active)} onPress={() => { setEditing(null); setStep(after(1)) }} />}
     </>}
     {step === 2 && spa && <>
       <Txt color={colors.inkSoft}>Khách đến spa của bạn: {[studio, district, city].filter(Boolean).join(", ")}. Đổi địa chỉ ở bước 1.</Txt>
@@ -218,7 +252,7 @@ function PartnerProfileForm() {
       {studioBookingOpen && <Field label="Địa chỉ studio (nếu có)" value={studio} onChange={setStudio} />}
       <Field label="Giới thiệu" value={bio} onChange={setBio} multiline />
       <Field label="Thiết bị / vật tư bạn sử dụng" value={equipment} onChange={setEquipment} />
-      <Button full label={editOnly ? "Lưu" : "Lưu & chọn giờ làm"} busy={busy} disabled={(!home && !studio.trim()) || !Number.isFinite(Number(radiusKm)) || Number(radiusKm) < 1 || Number(radiusKm) > 30} onPress={() => void mutate("save_partner_profile", { p_profile: { homeService: !studioBookingOpen || home, studioAddress: studio, maxTravelKm: Number(radiusKm), bio, equipment } }, 3)} />
+      <Button full label={editOnly ? "Lưu" : "Lưu & tiếp tục"} busy={busy} disabled={(!home && !studio.trim()) || !Number.isFinite(Number(radiusKm)) || Number(radiusKm) < 1 || Number(radiusKm) > 30} onPress={() => void mutate("save_partner_profile", { p_profile: { homeService: !studioBookingOpen || home, studioAddress: studio, maxTravelKm: Number(radiusKm), bio, equipment } }, 3)} />
     </>}
     {step === 3 && <>
       <Txt color={colors.inkSoft}>Khách chỉ thấy giờ trống trong khung này. Ngày nghỉ lẻ báo ở tab Lịch.</Txt>
@@ -270,12 +304,28 @@ function PartnerProfileForm() {
       </>}
       <Button full label={editOnly ? "Lưu giờ làm" : "Lưu & tiếp tục"} busy={busy} disabled={!hours.length || hours.some((h) => !/^\d{2}:\d{2}$/.test(h.start) || !/^\d{2}:\d{2}$/.test(h.end) || !Number.isFinite(minutes(h.start)) || !Number.isFinite(minutes(h.end)) || minutes(h.start) >= minutes(h.end))} onPress={() => void mutate("confirm_partner_hours", { p_windows: hours.map((h) => ({ weekday: h.weekday, startMin: minutes(h.start), endMin: minutes(h.end) })) }, 4)} />
     </>}
-    {step === 4 && <><Txt>Bạn đã có {setup.workCount} tác phẩm hợp lệ. Đăng ảnh công việc thực tế để khách xem trước khi đặt.</Txt><Button label="Đăng tác phẩm" onPress={() => router.push("/studio/dang")} /><Button label="Cập nhật số tác phẩm" variant="secondary" onPress={() => void load()} /><Button label="Tiếp tục: gửi duyệt" onPress={() => setStep(5)} /></>}
+    {step === 4 && <>
+      <View style={{ alignItems: "center", gap: 12, paddingVertical: 8 }}>
+        {avatar
+          ? <Image source={{ uri: avatar }} accessibilityLabel="Ảnh đại diện của bạn" contentFit="cover" style={{ width: 132, height: 132, borderRadius: 66, backgroundColor: colors.subtle }} />
+          : <View style={{ width: 132, height: 132, borderRadius: 66, alignItems: "center", justifyContent: "center", backgroundColor: colors.accentSoft }}><Icon name="person" size={52} color={colors.accent} /></View>}
+        <Txt color={colors.inkSoft} style={{ textAlign: "center" }}>{spa ? "Ảnh mặt tiền hoặc không gian spa, để khách nhận ra khi tới." : "Ảnh rõ mặt giúp khách yên tâm khi mở cửa cho người lạ."}</Txt>
+      </View>
+      <Button full label={avatar ? "Đổi ảnh" : "Chọn ảnh từ máy"} variant={avatar ? "secondary" : "primary"} busy={busy} onPress={() => void pickAvatar(false)} />
+      <Button full label="Chụp ảnh mới" variant="ghost" disabled={busy} onPress={() => void pickAvatar(true)} />
+      <View style={{ gap: 6, padding: 14, backgroundColor: colors.surface, borderRadius: radius.md }}>
+        <Txt w={700}>Ảnh tác phẩm (không bắt buộc)</Txt>
+        <Txt v="meta" color={colors.inkSoft}>{setup.workCount ? `Bạn đã đăng ${setup.workCount} tác phẩm.` : "Khách thường xem ảnh việc bạn đã làm trước khi chọn. Đăng bây giờ hoặc để sau đều được."}</Txt>
+        <Button label="Đăng tác phẩm" variant="ghost" size="sm" onPress={() => router.push("/studio/dang")} />
+      </View>
+      {editOnly ? null : <Button full label="Tiếp tục: gửi duyệt" disabled={busy || !avatar} onPress={() => setStep(5)} />}
+    </>}
     {step === 5 && <>
       <Txt w={700}>{setup.profile?.published ? "Hồ sơ đang hiển thị" : setup.profile?.review_status === "pending" ? "Đang chờ duyệt" : "Kiểm tra & gửi duyệt"}</Txt>
       {setup.profile?.published && !setup.profile.accepting_jobs && <Txt color={colors.warning}>Bạn đang tạm nghỉ nhận khách. Bật “Nhận lịch mới” ở Hôm nay khi sẵn sàng.</Txt>}
       {setup.profile?.review_note && <Txt color={colors.warning}>{setup.profile.review_note}</Txt>}
-      {steps.slice(0, 5).map((s, i) => <Choice key={s.label} label={`${s.done ? "✓" : "Còn thiếu:"} ${s.label}`} active={s.done} onPress={() => setStep(i)} />)}
+      {steps.filter((s) => s.key !== "submit").map((s) => <Choice key={s.key} label={`${s.done ? "✓" : "Còn thiếu:"} ${s.label}`} active={s.done} onPress={() => setStep(s.screen)} />)}
+      {setup.profile && !setup.profile.published ? <Field label="Giới thiệu (viết sẵn, sửa theo ý bạn)" value={bio} onChange={setBio} multiline /> : null}
       {/* Identity is asked before the profile is shown once it opens (lib/launch.ts on the web); the check itself runs on the web. */}
       {IDENTITY_VERIFICATION_OPEN && <Choice
         label={setup.profile?.identity_status === "verified" ? "✓ Xác minh danh tính" : setup.profile?.identity_status === "pending" ? "Xác minh danh tính: đang chờ duyệt" : "Còn thiếu: Xác minh danh tính (CCCD + ảnh cầm CCCD)"}
@@ -292,13 +342,15 @@ function PartnerProfileForm() {
       <Button label="Đọc chính sách phí, nhận việc & hủy lịch" variant="ghost" onPress={() => void WebBrowser.openBrowserAsync(webLink("/chinh-sach"))} />
       <Button label="Đọc Quy chế: dịch vụ bị cấm" variant="ghost" onPress={() => void WebBrowser.openBrowserAsync(webLink("/quy-che#bi-cam"))} />
       <Choice label={`Tôi đồng ý chính sách và Quy chế. ${PARTNER_PLEDGE}`} active={agree} onPress={() => setAgree(!agree)} />
-      <Button label="Gửi hồ sơ để duyệt" busy={busy} disabled={!agree || steps.slice(0, 5).some((s) => !s.done) || setup.profile?.review_status === "pending"} onPress={() => void mutate("submit_partner_profile", { p_agree: agree })} />
+      <Button label="Gửi hồ sơ để duyệt" busy={busy} disabled={!agree || steps.some((s) => s.key !== "submit" && !s.done) || setup.profile?.review_status === "pending"} onPress={() => void submit()} />
       {setup.profile?.published && <Button label="Tạm ẩn hồ sơ" variant="secondary" busy={busy} onPress={() => void hideProfile()} />}
       <Button label="Về Studio" variant="secondary" onPress={() => router.replace("/studio")} />
     </>}
   </ScrollView>
 }
-const EDIT_TITLE: Record<number, string> = { 0: "Hồ sơ của bạn", 1: "Dịch vụ và bảng giá", 2: "Khu vực phục vụ", 3: "Giờ làm việc" }
+const EDIT_TITLE: Record<number, string> = { 0: "Hồ sơ của bạn", 1: "Dịch vụ và bảng giá", 2: "Khu vực phục vụ", 3: "Giờ làm việc", 4: "Ảnh đại diện" }
+/** A part this partner's wizard skips, opened from a link. */
+const EXTRA_TITLE: Record<number, string> = { 2: "Nơi phục vụ" }
 /** One window a day, the same on every working day: the short form can show it. */
 function sameEveryDay(hours: { weekday: number; start: string; end: string }[]) {
   return new Set(hours.map((h) => h.weekday)).size === hours.length && new Set(hours.map((h) => `${h.start}-${h.end}`)).size <= 1

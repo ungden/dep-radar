@@ -154,6 +154,41 @@ begin
   assert not exists(select 1 from public.working_hours where pro_id=fresh), 'no automatic working hours';
   assert (select not published and not accepting_jobs and not hours_confirmed from public.pros where id=fresh), 'new partner remains a paused draft';
   begin perform public.submit_partner_profile(false); assert false, 'missing consent accepted'; exception when raise_exception then null; end;
+  -- From sign-up to review: the reminders, the staff list and the button agree on what is missing.
+  assert (select home_service from public.pros where id=fresh), 'a freelancer starts with home service on';
+  assert partner_private.missing_steps(fresh)=array['services','hours','photo'], format('new draft misses %s',partner_private.missing_steps(fresh));
+  perform public.save_pro_service(p_template=>'nail-gel',p_prices=>(select jsonb_build_object(v.id,v.price_tiers[1]) from public.service_variants v where v.template_id='nail-gel' limit 1),p_active=>true);
+  perform public.confirm_partner_hours('[{"weekday":1,"startMin":540,"endMin":1140}]');
+  assert partner_private.missing_steps(fresh)=array['photo'], format('draft misses %s',partner_private.missing_steps(fresh));
+  begin perform public.submit_partner_profile(true); assert false,'sent without any photo'; exception when check_violation then null; end;
+  perform public.save_partner_profile(jsonb_build_object('avatarPath',fresh||'/avatar.jpg'));
+  assert partner_private.missing_steps(fresh)='{}', 'a profile photo completes the draft';
+  begin perform public.support_growth(30); assert false,'a partner read the staff list'; exception when insufficient_privilege then null; end;
+  perform public.submit_partner_profile(true);
+  assert (select review_status='pending' and not published from public.pros where id=fresh), 'a profile photo is enough to ask for review, not to go live';
+  -- The funnel: known steps only, once per visit.
+  perform public.note_marketplace_step('00000000-0000-4000-8000-00000000f001','service_viewed');
+  perform public.note_marketplace_step('00000000-0000-4000-8000-00000000f001','service_viewed');
+  perform public.note_marketplace_step('00000000-0000-4000-8000-00000000f001','login');
+  perform public.note_marketplace_step('00000000-0000-4000-8000-00000000f001','anything');
+  assert (select count(*) from marketplace_metrics.marketplace_steps where flow='00000000-0000-4000-8000-00000000f001')=2, 'funnel steps are wrong';
+  perform set_config('app.system_write','on',true);
   perform set_config('request.jwt.claim.sub','',true);
+  update public.pros set review_status='draft',review_requested_at=null,avatar_path=null where id=fresh;
+  update public.accounts set is_admin=true where id=customer;
+  perform set_config('app.system_write','',true);
+  perform set_config('request.jwt.claim.sub',customer::text,true);
+  assert exists(select 1 from jsonb_array_elements(public.support_growth(30)->'stuck') x
+    where x->>'id'=fresh::text and x->'missing'='["photo"]'), 'the staff list does not show the stuck partner';
+  assert exists(select 1 from public.admin_actions where actor_id=customer and action='staff:partners'), 'opening the list was not logged';
+  -- A person can approve a profile that has a face and no work photos, and not one with neither.
+  begin perform public.admin_decide_profile(fresh,'approved',''); assert false,'approved without any photo'; exception when check_violation then null; end;
+  perform set_config('app.system_write','on',true);
+  update public.pros set avatar_path=fresh||'/avatar.jpg',review_status='pending',review_requested_at=now() where id=fresh;
+  perform set_config('app.system_write','',true);
+  perform public.admin_decide_profile(fresh,'approved','');
+  assert (select published and accepting_jobs and review_status='approved' from public.pros where id=fresh), 'a complete profile could not be approved';
+  perform set_config('request.jwt.claim.sub','',true);
+  update public.accounts set is_admin=false where id=customer;
   raise notice 'PARTNER FLOW RULES PASS';
 end $$;

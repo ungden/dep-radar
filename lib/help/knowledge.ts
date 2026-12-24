@@ -587,8 +587,8 @@ const ENTRIES: HelpEntry[] = [
     topic: "ho-so",
     q: "Đăng ký làm đối tác cần những gì? Có mất phí không?",
     a: IDENTITY_REQUIRED_FOR_PARTNERS
-      ? "Không có phí đăng ký hay phí duy trì. Cần tài khoản có số điện thoại, rồi làm các bước trong Studio: chọn nghề; chọn dịch vụ và mức giá từng gói; nơi phục vụ (đến nhà hoặc địa điểm khách chọn, bán kính, điểm xuất phát); xác nhận giờ làm; đăng ít nhất một tác phẩm do chính bạn làm; xác minh danh tính (CCCD 2 mặt và ảnh chân dung cầm CCCD); đọc, xác nhận chính sách rồi gửi duyệt. Nên thêm tài khoản ngân hàng và mã QR để khách trả tiền nhanh."
-      : "Không có phí đăng ký hay phí duy trì. Cần tài khoản có số điện thoại, rồi làm 6 bước trong Studio: chọn nghề; chọn dịch vụ và mức giá từng gói; nơi phục vụ (đến nhà hoặc địa điểm khách chọn, bán kính); xác nhận giờ làm; đăng ít nhất một tác phẩm do chính bạn làm; đọc, xác nhận chính sách rồi gửi duyệt.",
+      ? "Không có phí đăng ký hay phí duy trì. Cần tài khoản có số điện thoại, rồi làm các bước trong Studio: chọn nghề và khu vực; chọn dịch vụ và mức giá từng gói; xác nhận giờ làm; thêm ảnh đại diện; xác minh danh tính (CCCD 2 mặt và ảnh chân dung cầm CCCD); đọc, xác nhận chính sách rồi gửi duyệt. Nên thêm tài khoản ngân hàng và mã QR để khách trả tiền nhanh."
+      : "Không có phí đăng ký hay phí duy trì. Cần tài khoản có số điện thoại, rồi làm 5 bước trong Studio: chọn nghề và khu vực; chọn dịch vụ và mức giá từng gói; xác nhận giờ làm; thêm ảnh đại diện; đọc, xác nhận chính sách rồi gửi duyệt. Ảnh tác phẩm không bắt buộc, nhưng nên có vì khách thường xem ảnh trước khi chọn.",
     keywords: ["dang ky", "doi tac", "mo ho so", "ctv", "lam doi tac"],
     links: [{ label: "Trang đối tác", href: "/doi-tac" }],
   },

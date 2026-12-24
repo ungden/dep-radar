@@ -12,8 +12,8 @@
       "bundleIdentifier": "vn.dep360.app",
       "supportsTablet": false,
       "infoPlist": {
-        "NSCameraUsageDescription": "360dep dùng camera để bạn chụp ảnh, quay clip tác phẩm.",
-        "NSPhotoLibraryUsageDescription": "360dep mở thư viện ảnh để bạn chọn ảnh, clip tác phẩm và ảnh kết quả khi viết đánh giá.",
+        "NSCameraUsageDescription": "360dep dùng camera để bạn chụp ảnh đại diện, chụp ảnh và quay clip tác phẩm.",
+        "NSPhotoLibraryUsageDescription": "360dep mở thư viện ảnh để bạn chọn ảnh đại diện, ảnh, clip tác phẩm và ảnh kết quả khi viết đánh giá.",
         "NSMicrophoneUsageDescription": "360dep dùng micro để ghi tiếng khi bạn quay clip tác phẩm.",
         "LSApplicationQueriesSchemes": [
           "tel",
@@ -63,8 +63,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "360dep mở thư viện ảnh để bạn chọn ảnh, clip tác phẩm và ảnh kết quả khi viết đánh giá.",
-          "cameraPermission": "360dep dùng camera để bạn chụp ảnh, quay clip tác phẩm.",
+          "photosPermission": "360dep mở thư viện ảnh để bạn chọn ảnh đại diện, ảnh, clip tác phẩm và ảnh kết quả khi viết đánh giá.",
+          "cameraPermission": "360dep dùng camera để bạn chụp ảnh đại diện, chụp ảnh và quay clip tác phẩm.",
           "microphonePermission": "360dep dùng micro để ghi tiếng khi bạn quay clip tác phẩm."
         }
       ],
@@ -79,7 +79,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "360dep mở thư viện ảnh để bạn chọn ảnh, clip tác phẩm và ảnh kết quả khi viết đánh giá.",
+          "photosPermission": "360dep mở thư viện ảnh để bạn chọn ảnh đại diện, ảnh, clip tác phẩm và ảnh kết quả khi viết đánh giá.",
           "savePhotosPermission": "360dep lưu ảnh portfolio vào thư viện để bạn đăng lên mạng xã hội.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": [

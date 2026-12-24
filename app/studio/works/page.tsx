@@ -79,7 +79,7 @@ function WorksManager() {
         <EmptyState
           icon={<ImagePlus className="size-6" />}
           title="Chưa có tác phẩm nào"
-          text="Hồ sơ chỉ hiện với khách khi có ít nhất một ảnh tác phẩm."
+          text="Khách thường xem ảnh việc bạn đã làm trước khi chọn. Không bắt buộc, nhưng nên có."
         />
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
