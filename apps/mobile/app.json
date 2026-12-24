@@ -2,7 +2,7 @@
   "expo": {
     "name": "360dep - Làm Đẹp Tại Nhà",
     "slug": "360dep",
-    "version": "1.6.0",
+    "version": "1.6.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "dep360",
