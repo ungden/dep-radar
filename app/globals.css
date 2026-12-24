@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  /* Native radios, checkboxes and sliders in the brand rose, not the browser's blue. */
+  accent-color: #BB3460;
   --font-body: "Inter Variable";
   --font-serif: "Fraunces Variable";
 }

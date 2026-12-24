@@ -49,7 +49,7 @@ export function toPro(row: Row): AppPro {
   return {
     uuid: row.id,
     id: slug,
-    name: row.display_name || "Chuyên viên",
+    name: row.display_name || "Artist",
     title: row.title ?? "",
     phone: "",
     avatar: imageUrl(row.avatar_path, "avatars"),

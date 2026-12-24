@@ -32,7 +32,7 @@ async function pendingBooking(next: string) {
 
 export const metadata: Metadata = {
   title: "Đăng nhập",
-  description: "Đăng nhập 360dep bằng Apple, Google, email hoặc số điện thoại để đặt lịch làm đẹp, chụp ảnh, quay clip.",
+  description: "Đăng nhập 360đẹp bằng Apple, Google, email hoặc số điện thoại để đặt lịch làm đẹp, chụp ảnh, quay clip.",
 }
 
 const ERRORS: Record<string, string> = {
@@ -62,17 +62,17 @@ export default async function LoginPage({
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pb-10">
       <PageHeader back />
       <Logo size="lg" />
-      <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">{wantsPro ? "Trở thành đối tác 360dep" : "Chào mừng bạn"}</h1>
+      <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight">{wantsPro ? "Trở thành đối tác 360đẹp" : "Chào mừng bạn"}</h1>
       <p className="mt-2 text-body text-ink-soft">
         {wantsPro ? (
           <>
             Đăng nhập hoặc tạo tài khoản, rồi mở hồ sơ đối tác miễn phí.{" "}
             <Link href="/doi-tac" className="underline underline-offset-2">
-              Cách 360dep làm việc với đối tác
+              Cách 360đẹp làm việc với đối tác
             </Link>
           </>
         ) : (
-          "Đặt lịch làm đẹp, chụp ảnh, quay clip với người làm gần bạn."
+          "Đặt lịch làm đẹp, chụp ảnh, quay clip với Artist gần bạn."
         )}
       </p>
 
@@ -126,8 +126,8 @@ export default async function LoginPage({
       <PasswordForm next={next} initialMode={params.tao === "1" ? "tao-tai-khoan" : "dang-nhap"} googleEnabled={providers.google} />
 
       <details className="mt-6 text-meta leading-relaxed text-muted"><summary className="min-h-11 cursor-pointer py-3 font-semibold text-ink-soft">Quyền riêng tư và chính sách tài khoản</summary><p className="mt-2">
-        Tạo tài khoản không cần số điện thoại. Khi đặt lịch, đăng yêu cầu hay mở hồ sơ đối tác, 360dep sẽ hỏi số để hai bên liên lạc
-        sau khi ghép lịch; bên kia chỉ thấy số khi lịch đã được nhận. Tiếp tục nghĩa là bạn đồng ý để 360dep xử lý tên, email và số điện thoại theo{" "}
+        Tạo tài khoản không cần số điện thoại. Khi đặt lịch, đăng yêu cầu hay mở hồ sơ đối tác, 360đẹp sẽ hỏi số để hai bên liên lạc
+        sau khi ghép lịch; bên kia chỉ thấy số khi lịch đã được nhận. Tiếp tục nghĩa là bạn đồng ý để 360đẹp xử lý tên, email và số điện thoại theo{" "}
         <Link href="/chinh-sach" className="underline">
           chính sách
         </Link>

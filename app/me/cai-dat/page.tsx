@@ -45,7 +45,7 @@ function Settings() {
       </Field>
 
       {session?.phone ? (
-        <Field label="Số điện thoại" hint="Người làm thấy số này khi đã nhận lịch của bạn, cho tới khi lịch kết thúc. Bạn có thể tự đổi số điện thoại tại đây.">
+        <Field label="Số điện thoại" hint="Artist thấy số này khi đã nhận lịch của bạn, cho tới khi lịch kết thúc. Bạn có thể tự đổi số điện thoại tại đây.">
           <input className={inputClass} value={formatPhone(session.phone)} readOnly />
           <Link href="/me/so-dien-thoai?next=/me/cai-dat" className="mt-2 inline-flex min-h-11 items-center text-body font-medium text-accent underline underline-offset-2">
             Đổi số điện thoại
@@ -75,7 +75,7 @@ function Settings() {
       ) : login ? (
         <Card className="p-4">
           <p className="font-semibold">Chưa có email</p>
-          <p className="mt-1 text-meta text-ink-soft">Thêm email để lấy lại mật khẩu khi quên. Email cần được xác nhận qua link 360dep gửi tới.</p>
+          <p className="mt-1 text-meta text-ink-soft">Thêm email để lấy lại mật khẩu khi quên. Email cần được xác nhận qua link 360đẹp gửi tới.</p>
           <div className="mt-3">
             <EmailForm pending={login.pendingEmail} embedded />
           </div>
@@ -111,8 +111,8 @@ function Settings() {
       <Card className="p-4">
         <p className="font-semibold">Dữ liệu của bạn</p>
         <p className="mt-1 text-meta text-ink-soft">
-          360dep lưu tên, số điện thoại, email, địa chỉ bạn tự nhập và lịch sử đặt lịch. Ảnh CCCD và ảnh selfie khi xác minh
-          không được lưu ở đâu cả. Chi tiết trong{" "}
+          360đẹp lưu tên, số điện thoại, email, địa chỉ bạn tự nhập và lịch sử đặt lịch. Đối tác xác minh danh tính: ảnh CCCD
+          và ảnh chân dung chỉ được lưu kín khi cần nhân viên xem, và bị xoá ngay khi duyệt xong. Chi tiết trong{" "}
           <Link href="/chinh-sach" className="text-accent underline underline-offset-2">
             chính sách
           </Link>

@@ -192,7 +192,7 @@ export async function openThread(proId: string, bookingId?: string | null): Prom
   let pro = proId
   if (!isUuid) {
     const { data } = await supabase.from("pros").select("id").eq("slug", proId).maybeSingle()
-    if (!data) return { ok: false, error: "Không tìm thấy chuyên viên." }
+    if (!data) return { ok: false, error: "Không tìm thấy Artist." }
     pro = data.id
   }
   const { data, error } = await supabase.rpc("open_thread", { p_pro: pro, p_booking: bookingId ?? undefined })

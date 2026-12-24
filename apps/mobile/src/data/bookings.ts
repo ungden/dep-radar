@@ -179,7 +179,7 @@ function toBooking(row: Row): BookingItem {
     pro: {
       id: row.pro_id,
       slug: pro.slug ?? "",
-      name: pro.display_name || "Chuyên viên",
+      name: pro.display_name || "Artist",
       avatar: imageUrl(pro.avatar_path, "avatars"),
       phone: CONTACT_VISIBLE.includes(status) ? one(pro.accounts).phone || null : null,
     },

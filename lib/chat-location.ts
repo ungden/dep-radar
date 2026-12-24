@@ -26,5 +26,5 @@ export const LOCATION_PREVIEW = "Đã gửi vị trí"
 export const locationConfirm = (name: string) => `${name} sẽ thấy vị trí chính xác của bạn lúc này và mở được trên Google Maps.`
 
 /** When the phone or browser gives no position. */
-export const LOCATION_DENIED = "Chưa có quyền vị trí. Bật quyền vị trí cho 360dep trong Cài đặt rồi thử lại."
+export const LOCATION_DENIED = "Chưa có quyền vị trí. Bật quyền vị trí cho 360đẹp trong Cài đặt rồi thử lại."
 export const LOCATION_FAILED = "Không lấy được vị trí. Ra chỗ thoáng hoặc bật định vị rồi thử lại."

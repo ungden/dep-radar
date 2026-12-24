@@ -65,7 +65,7 @@ export function ReferralView({ code, rewards }: { code: string | null; rewards: 
               url={`${PUBLIC_ORIGIN}/?ref=${code}`}
               title={`Mã giới thiệu của bạn: ${code}`}
               text="Gửi link này cho bạn bè. Họ mở link rồi đăng nhập, hoặc nhập mã trong 30 ngày đầu."
-              shareTitle="Dùng 360dep cùng mình: đặt người làm đẹp, chụp ảnh gần bạn"
+              shareTitle="Dùng 360đẹp cùng mình: đặt Artist làm đẹp, chụp ảnh gần bạn"
               qrFile={`360dep-gioi-thieu-${code}.png`}
             />
           ) : (
@@ -94,7 +94,7 @@ function Intro() {
         <Gift className="size-5" />
       </span>
       <div>
-        <p className="text-lead font-bold tracking-tight">Rủ bạn bè dùng 360dep</p>
+        <p className="text-lead font-bold tracking-tight">Rủ bạn bè dùng 360đẹp</p>
         <p className="mt-0.5 text-body text-ink-soft">
           {platform.referralCustomerAmount > 0
             ? `Khi bạn bè dùng dịch vụ lần đầu, cả hai cùng nhận voucher ${formatPrice(platform.referralCustomerAmount)}.`
@@ -120,8 +120,8 @@ function Rules() {
           voucher {formatPrice(p.referralCustomerAmount)}, dùng trong {p.voucherDays} ngày.
         </li>
         <li>
-          Bạn bè <b className="text-ink">nhận khách</b> trên 360dep: khi họ xong 3 job cho 3 khách khác nhau, cả hai nhận{" "}
-          {formatPrice(p.referralProAmount)}: cộng vào ví nếu là người làm, hoặc một voucher cùng giá trị.
+          Bạn bè <b className="text-ink">nhận khách</b> trên 360đẹp: khi họ xong 3 job cho 3 khách khác nhau, cả hai nhận{" "}
+          {formatPrice(p.referralProAmount)}: cộng vào ví nếu là Artist, hoặc một voucher cùng giá trị.
         </li>
         <li>Bạn bè mở link của bạn rồi đăng nhập, hoặc tự nhập mã trong 30 ngày đầu, trước khi dùng dịch vụ lần nào.</li>
         <li>
@@ -129,8 +129,8 @@ function Rules() {
           {p.referralMonthlyCap > 0 ? `. Tối đa ${p.referralMonthlyCap} lượt thưởng mỗi tháng cho một người giới thiệu` : ""}.
         </li>
         <li>
-          Voucher dùng cho lịch hẹn từ {formatPrice(p.referralMinTotal)}, chọn trong chi tiết lịch hẹn trước giờ hẹn. Bạn trả người làm ít hơn;
-          360dep trả phần voucher cho người làm khi xong. Lịch bị huỷ thì voucher được trả lại.
+          Voucher dùng cho lịch hẹn từ {formatPrice(p.referralMinTotal)}, chọn trong chi tiết lịch hẹn trước giờ hẹn. Bạn trả Artist ít hơn;
+          360đẹp trả phần voucher cho Artist khi xong. Lịch bị huỷ thì voucher được trả lại.
         </li>
       </ul>
     </section>
@@ -210,11 +210,11 @@ function Rewards({ rewards }: { rewards: ReferralRewardItem[] }) {
                 <span className="block">
                   {r.iInvited
                     ? r.kind === "pro"
-                      ? "Người làm bạn giới thiệu đã xong 3 job"
+                      ? "Artist bạn giới thiệu đã xong 3 job"
                       : "Bạn bè bạn giới thiệu đã dùng dịch vụ lần đầu"
                     : r.kind === "pro"
                       ? "Quà giới thiệu: bạn đã xong 3 job đầu tiên"
-                      : "Quà lần đầu dùng 360dep qua lời giới thiệu"}
+                      : "Quà lần đầu dùng 360đẹp qua lời giới thiệu"}
                 </span>
                 <span className="block text-label text-muted">{formatDateLong(localDate(r.createdAt), true)}</span>
               </span>

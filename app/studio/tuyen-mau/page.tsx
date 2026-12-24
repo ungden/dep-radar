@@ -34,6 +34,8 @@ function Castings() {
   const mine = state.castings
     .filter((c) => c.proId === proId)
     .sort((a, b) => (a.status === b.status ? b.createdAt.localeCompare(a.createdAt) : a.status === "open" ? -1 : 1))
+  // The database takes a casting only from a verified account; without a way to verify, the form could only fail.
+  const canPost = IDENTITY_VERIFICATION_OPEN || getPro(state, proId)?.identity === "verified"
   const [creating, setCreating] = React.useState(mine.length === 0)
 
   return (
@@ -43,7 +45,11 @@ function Castings() {
         rồi nhắn tin trao đổi. Ảnh chụp được dùng làm tác phẩm khi mẫu đồng ý.
       </p>
 
-      {creating ? (
+      {!canPost ? (
+        <p className="rounded-[var(--radius-md)] bg-subtle px-4 py-3.5 text-body text-ink-soft">
+          Đăng tin tuyển mẫu cần xác minh danh tính. Phần xác minh sẽ mở sau; khi mở, 360đẹp báo trong ứng dụng.
+        </p>
+      ) : creating ? (
         <CastingForm onDone={() => setCreating(false)} />
       ) : (
         <Button onClick={() => setCreating(true)}>Đăng tin mới</Button>
@@ -174,7 +180,7 @@ function CastingForm({ onDone }: { onDone: () => void }) {
               onClick={() => setCompensation(value)}
               className={cn(
                 "h-11 rounded-full border px-4 text-body font-semibold transition-colors disabled:opacity-40",
-                compensation === value ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink",
+                compensation === value ? "border-accent bg-accent text-white" : "border-line bg-surface hover:border-ink",
               )}
             >
               {label}
@@ -183,9 +189,7 @@ function CastingForm({ onDone }: { onDone: () => void }) {
         </div>
         {!verified && (
           <p className="mt-2 text-meta text-ink-soft">
-            {IDENTITY_VERIFICATION_OPEN
-              ? "Đăng tin tuyển mẫu cần xác minh danh tính; tin có thù lao cần thêm đủ 18 tuổi."
-              : "Đăng tin tuyển mẫu cần xác minh danh tính, sẽ mở sau."}
+            Đăng tin tuyển mẫu cần xác minh danh tính; tin có thù lao cần thêm đủ 18 tuổi.
           </p>
         )}
       </fieldset>

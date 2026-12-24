@@ -105,8 +105,8 @@ export function TimeBlocks() {
           if (!problem) setNote("")
         }}
       >
-        <div className="grid grid-cols-3 gap-2">
-          <Field label="Ngày">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Field label="Ngày" className="col-span-2 sm:col-span-1">
             <input type="date" required className={cn(inputClass, "text-body")} value={date} min={today} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <Field label="Từ">

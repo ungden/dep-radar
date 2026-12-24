@@ -37,7 +37,7 @@ export function ReferralPolicy() {
       </li>
       <li>
         Voucher dùng cho một lịch hẹn từ {formatPrice(p.referralMinTotal)}, chọn trước giờ hẹn. Khách trả người làm ít hơn đúng số tiền voucher;
-        360dep trả phần đó cho người làm khi lịch hoàn thành. Lịch bị huỷ thì voucher được trả lại (vẫn giữ hạn cũ).
+        360đẹp trả phần đó cho người làm khi lịch hoàn thành. Lịch bị huỷ thì voucher được trả lại (vẫn giữ hạn cũ).
       </li>
     </ul>
   )

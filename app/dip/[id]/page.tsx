@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const title = `${occasion.title}: ${occasion.subtitle.charAt(0).toLowerCase()}${occasion.subtitle.slice(1)}`
   return {
     title,
-    description: `${occasion.subtitle}. Đặt ${services.join(", ")} với người làm gần bạn trên 360dep: xem tác phẩm thật, giá rõ trước khi đặt.`,
+    description: `${occasion.subtitle}. Đặt ${services.join(", ")} với Artist gần bạn trên 360đẹp: xem tác phẩm thật, giá rõ trước khi đặt.`,
     alternates: { canonical: `/dip/${occasion.id}` },
     openGraph: openGraph({ title, url: `/dip/${occasion.id}` }),
   }

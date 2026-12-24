@@ -329,7 +329,7 @@ export default function BookingDetail() {
           <Txt v="meta" color={colors.warning}>
             {iAmPro
               ? "Xem giờ, địa chỉ rồi bấm nhận lịch. Nhận xong, bạn và khách nhắn tin, gọi được cho nhau. Quá hạn, lịch tự huỷ."
-              : `${b.pro.name} sẽ xem và nhận lịch. Nhận xong, hai bên nhắn tin, gọi được cho nhau. Quá ${POLICY.confirmWithinHours} giờ không nhận, lịch tự huỷ.`}
+              : `${b.pro.name} sẽ xem và nhận lịch. Nhận xong, hai bên nhắn tin, gọi được cho nhau. Quá hạn, lịch tự huỷ, bạn không mất gì.`}
           </Txt>
         </Card>
       ) : null}
@@ -440,7 +440,7 @@ export default function BookingDetail() {
           <Txt v="meta" color={colors.muted} center>
             {job.autoCompleteAt
               ? `Lịch có thể tự hoàn thành từ ${at(job.autoCompleteAt)} nếu không có báo cáo đang xử lý.`
-              : iAmPro ? "Bấm Bắt đầu làm khi đã tới nơi." : "Chỉ xác nhận sau khi đã làm xong. Nếu người làm không tới, hãy báo trong lịch hẹn."}
+              : iAmPro ? "Bấm Bắt đầu làm khi đã tới nơi." : "Chỉ xác nhận sau khi đã làm xong. Nếu Artist không tới, hãy báo trong lịch hẹn."}
           </Txt>
         ) : null}
         {noShowOpen && disputed.value === false ? (
@@ -561,7 +561,7 @@ export default function BookingDetail() {
               ? "Nếu huỷ, mở lại chi tiết lịch và chọn Yêu cầu hoàn tiền để gửi thông tin nhận tiền."
               : hoursToStart >= POLICY.freeCancelHours
                 ? "Huỷ trước giờ hẹn không mất phí."
-                : "Huỷ vẫn không mất phí, nhưng hãy báo sớm cho người làm. Huỷ sát giờ nhiều lần có thể bị hạn chế tài khoản."}
+                : "Huỷ vẫn không mất phí, nhưng hãy báo sớm cho Artist. Huỷ sát giờ nhiều lần có thể bị hạn chế tài khoản."}
           </Txt>
         ) : null}
       </View>

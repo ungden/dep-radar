@@ -24,7 +24,7 @@ export function RequireSession({ role, children }: { role?: Role; children: Reac
       return (
         <EmptyState
           icon={<LogIn className="size-6" />}
-          title="Bạn chưa là đối tác 360dep"
+          title="Bạn chưa là đối tác 360đẹp"
           text="Mở hồ sơ đối tác để nhận lịch và nhận việc quanh bạn: làm đẹp, chụp ảnh, quay clip hoặc làm mẫu."
           action={<ButtonLink href="/studio/onboarding">Mở hồ sơ đối tác</ButtonLink>}
         />
@@ -54,7 +54,7 @@ export function RequireSession({ role, children }: { role?: Role; children: Reac
     return (
       <EmptyState
         icon={<LogIn className="size-6" />}
-        title={role === "pro" ? "Dành cho đối tác 360dep" : "Đăng nhập để tiếp tục"}
+        title={role === "pro" ? "Dành cho đối tác 360đẹp" : "Đăng nhập để tiếp tục"}
         text={
           role === "pro"
             ? "Đăng nhập để nhận lịch, nhận việc và quản lý lịch làm."

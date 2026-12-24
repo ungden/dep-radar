@@ -69,7 +69,7 @@ function BookGate() {
     return (
       <div className="mx-auto max-w-2xl">
         <PageHeader back title="Đặt lịch" />
-        <EmptyState title="Người làm này chưa nhận đặt lịch" action={<ButtonLink href="/">Về trang khám phá</ButtonLink>} />
+        <EmptyState title="Artist này chưa nhận đặt lịch" action={<ButtonLink href="/">Về trang khám phá</ButtonLink>} />
       </div>
     )
   }
@@ -378,7 +378,7 @@ function BookingFlow({ proId }: { proId: string }) {
         <p className="mt-2 text-body text-ink-soft">
           {pro.name} xem lịch {time} · {formatDateLong(date)} và bấm nhận trong app
           {responseTime ? `, thường trong ${responseTime}` : ""}. Nhận rồi thì hai bên nhắn tin, gọi được cho nhau trong lịch hẹn.
-          Nếu không được nhận trong {POLICY.confirmWithinHours} giờ, lịch tự huỷ{payment === "online" ? " và tiền được hoàn 100%" : ""}.
+          Hạn nhận ghi trong lịch hẹn; quá hạn, lịch tự huỷ{payment === "online" ? " và tiền được hoàn 100%" : ", bạn không mất gì"}.
         </p>
         {linkError && <p className="mt-4 rounded-xl bg-warning-soft px-3.5 py-2.5 text-body text-warning">{linkError}</p>}
         {!partner && <ComboSuggestions bookingId={doneId} templateId={templateId} city={pro.city} className="mt-8 w-full text-left" />}
@@ -417,7 +417,7 @@ function BookingFlow({ proId }: { proId: string }) {
           </p>
           <p className="text-meta text-ink-soft">
             {pro.rating.count ? `${ratingText(pro.rating)} · ` : ""}
-            {pro.stats.completedJobs > 0 ? `${pro.stats.completedJobs} lịch đã làm` : "Mới trên 360dep"}
+            {pro.stats.completedJobs > 0 ? `${pro.stats.completedJobs} lịch đã làm` : "Mới trên 360đẹp"}
           </p>
         </div>
       </Card>
@@ -436,7 +436,7 @@ function BookingFlow({ proId }: { proId: string }) {
         <p className="mb-4 rounded-xl bg-warning-soft px-3.5 py-2.5 text-meta text-warning">
           {isOwnProfile
             ? "Bạn đang xem dịch vụ của chính mình ở chế độ đối tác. Chuyển sang chế độ đặt lịch để thử luồng khách hàng."
-            : `${pro.name} đang tạm nghỉ nhận lịch mới. Bạn có thể đăng yêu cầu để người làm khác nhận việc.`}
+            : `${pro.name} đang tạm nghỉ nhận lịch mới. Bạn có thể đăng yêu cầu để Artist khác nhận việc.`}
         </p>
       )}
 
@@ -476,9 +476,9 @@ function BookingFlow({ proId }: { proId: string }) {
                           {line && v.perPerson && (
                             <div className="mt-1.5 flex items-center gap-2 rounded-xl bg-canvas px-3 py-2">
                               <span className="flex-1 text-meta">Số {unit}</span>
-                              <button type="button" aria-label={`Bớt 1 ${unit}`} disabled={line.quantity <= (v.minQuantity ?? 1)} onClick={() => setCount(line, line.quantity - 1)} className="inline-flex size-8 items-center justify-center rounded-full border border-line-strong disabled:opacity-40">−</button>
+                              <button type="button" aria-label={`Bớt 1 ${unit}`} disabled={line.quantity <= (v.minQuantity ?? 1)} onClick={() => setCount(line, line.quantity - 1)} className="inline-flex size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-lead disabled:opacity-40">−</button>
                               <span className="w-6 text-center font-semibold tabular-nums">{line.quantity}</span>
-                              <button type="button" aria-label={`Thêm 1 ${unit}`} disabled={line.quantity >= (v.maxQuantity ?? 1)} onClick={() => setCount(line, line.quantity + 1)} className="inline-flex size-8 items-center justify-center rounded-full border border-line-strong disabled:opacity-40">+</button>
+                              <button type="button" aria-label={`Thêm 1 ${unit}`} disabled={line.quantity >= (v.maxQuantity ?? 1)} onClick={() => setCount(line, line.quantity + 1)} className="inline-flex size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-lead disabled:opacity-40">+</button>
                             </div>
                           )}
                         </li>
@@ -593,7 +593,7 @@ function BookingFlow({ proId }: { proId: string }) {
                     }}
                     className={cn(
                       "flex w-12 shrink-0 flex-col items-center gap-1.5 rounded-xl border py-2.5 text-body transition-colors",
-                      active ? "border-ink bg-subtle text-accent-dark" : "border-line-strong bg-surface text-ink hover:border-ink",
+                      active ? "border-accent bg-accent-soft text-accent-dark" : "border-line-strong bg-surface text-ink hover:border-ink",
                     )}
                   >
                     <span className="text-label text-muted">{d === today ? "Nay" : weekdayShort(d)}</span>
@@ -637,7 +637,7 @@ function BookingFlow({ proId }: { proId: string }) {
                       className={cn(
                         "relative h-12 rounded-xl border text-body transition-colors",
                         active
-                          ? "border-ink bg-ink font-semibold text-white"
+                          ? "border-accent bg-accent font-semibold text-white"
                           : "border-line-strong bg-surface text-ink hover:border-ink",
                       )}
                     >
@@ -928,8 +928,8 @@ function BookingFlow({ proId }: { proId: string }) {
                 <CalendarX2 className="mt-0.5 size-4 shrink-0 text-accent" />
                 <span>
                   {cancel.passed
-                    ? `Huỷ trước giờ hẹn không mất phí; lịch này đã sát giờ nên nếu cần huỷ, hãy báo người làm sớm.`
-                    : <>Huỷ trước giờ hẹn không mất phí; nên huỷ trước <b>{cancel.label}</b> để người làm kịp sắp xếp.</>}{" "}
+                    ? `Huỷ trước giờ hẹn không mất phí; lịch này đã sát giờ nên nếu cần huỷ, hãy báo Artist sớm.`
+                    : <>Huỷ trước giờ hẹn không mất phí; nên huỷ trước <b>{cancel.label}</b> để Artist kịp sắp xếp.</>}{" "}
                   Không cần đặt cọc.{" "}
                   <Link href="/chinh-sach" className="text-accent underline underline-offset-2">
                     Chính sách
@@ -1092,7 +1092,7 @@ function PlaceOption({
       onClick={onClick}
       className={cn(
         "flex h-11 items-center justify-center gap-2 rounded-full border text-body transition-colors disabled:opacity-40",
-        active ? "border-ink bg-ink font-semibold text-white" : "border-line text-ink hover:border-ink",
+        active ? "border-accent bg-accent font-semibold text-white" : "border-line text-ink hover:border-ink",
       )}
     >
       {icon}

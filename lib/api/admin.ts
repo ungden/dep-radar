@@ -803,7 +803,7 @@ export async function adminResetPassword(accountId: string): Promise<ActionResul
       account_id: accountId,
       kind: "password_reset",
       title: "Mật khẩu của bạn vừa được đặt lại",
-      body: "Hỗ trợ 360dep đã cấp mật khẩu mới theo yêu cầu qua Zalo. Đăng nhập rồi đổi mật khẩu trong Cài đặt tài khoản. Nếu bạn không yêu cầu, nhắn ngay cho hỗ trợ.",
+      body: "Hỗ trợ 360đẹp đã cấp mật khẩu mới theo yêu cầu qua Zalo. Đăng nhập rồi đổi mật khẩu trong Cài đặt tài khoản. Nếu bạn không yêu cầu, nhắn ngay cho hỗ trợ.",
       link: "/me/cai-dat",
     }),
   ])

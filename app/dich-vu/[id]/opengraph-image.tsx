@@ -34,7 +34,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
             {`${vnd(band[0])} – ${vnd(band[1])}`}
           </div>
         )}
-        <div style={{ fontSize: 28, color: OG.soft }}>Giá niêm yết · người làm gần bạn · 360dep.vn</div>
+        <div style={{ fontSize: 28, color: OG.soft }}>Giá niêm yết · Artist gần bạn · 360dep.vn</div>
       </div>
     </div>,
     { ...size, fonts },

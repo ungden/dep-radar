@@ -9,7 +9,7 @@ import { PostCard, ProCard } from "@/components/beauty"
 import { CategoryTag } from "@/components/trade"
 import { ButtonLink } from "@/components/ui"
 import { listPros, listWorks } from "@/lib/api/pros"
-import { CATEGORIES, VERTICALS, templatesByCategory } from "@/lib/catalog"
+import { CATEGORIES, OPEN_CATEGORIES, OPEN_VERTICALS, templatesByCategory } from "@/lib/catalog"
 import { absoluteUrl } from "@/lib/env"
 import { serializeJsonLd } from "@/lib/json-ld"
 import { CITIES } from "@/lib/geo"
@@ -97,11 +97,11 @@ function intro(category: Category, city: string, count: number) {
   const label = category.label.toLowerCase()
   if (category.vertical === "beauty")
     return count
-      ? `${count} ${person} ${label} nhận làm tại nhà ở ${city}. Giá theo khung chuẩn của 360dep, khách không trả phí nền tảng. Phí di chuyển: ${TRAVEL_FEE_SUMMARY}.`
-      : `360dep chưa có ${person} ${label} ở ${city}. Bạn có thể đăng yêu cầu để ${person} quanh khu vực nhận việc.`
+      ? `${count} ${person} ${label} nhận làm tại nhà ở ${city}. Giá theo khung chuẩn của 360đẹp, khách không trả phí nền tảng. Phí di chuyển: ${TRAVEL_FEE_SUMMARY}.`
+      : `360đẹp chưa có ${person} ${label} ở ${city}. Bạn có thể đăng yêu cầu để ${person} quanh khu vực nhận việc.`
   if (!count)
-    return `360dep chưa có ${person} nào nhận việc này ở ${city}. Ngành này vừa mở; bạn có thể đăng yêu cầu để người phù hợp liên hệ.`
-  return `${count} ${person} ở ${city} nhận việc này trên 360dep, làm tại địa điểm bạn chọn. Giá ${
+    return `360đẹp chưa có ${person} nào nhận việc này ở ${city}. Ngành này vừa mở; bạn có thể đăng yêu cầu để người phù hợp liên hệ.`
+  return `${count} ${person} ở ${city} nhận việc này trên 360đẹp, làm tại địa điểm bạn chọn. Giá ${
     category.vertical === "model" ? "theo giờ" : "theo gói"
   } rõ ràng, khách không trả phí nền tảng.`
 }
@@ -144,7 +144,7 @@ export default async function CityCategoryPage({ params }: { params: Params }) {
     ),
   }
 
-  const siblings = CATEGORIES.filter((c) => c.id !== category.id)
+  const siblings = OPEN_CATEGORIES.filter((c) => c.id !== category.id)
   const sameTrade = siblings.filter((c) => c.vertical === category.vertical)
   const otherTrades = siblings.filter((c) => c.vertical !== category.vertical)
 
@@ -154,7 +154,7 @@ export default async function CityCategoryPage({ params }: { params: Params }) {
 
       <nav aria-label="Đường dẫn" className="flex flex-wrap items-center gap-1 text-meta text-muted">
         <Link href="/" className="inline-flex min-h-8 items-center hover:text-ink">
-          360dep
+          360đẹp
         </Link>
         <ChevronRight className="size-3.5" />
         <Link href={`/search?category=${category.id}`} className="inline-flex min-h-8 items-center hover:text-ink">
@@ -245,7 +245,7 @@ export default async function CityCategoryPage({ params }: { params: Params }) {
 
         <aside className="mt-12 md:mt-0">
           <div className="rounded-[var(--radius-lg)] border border-line bg-surface p-5 md:sticky md:top-24">
-            <h2 className="text-lead font-bold tracking-tight">Giá trên 360dep</h2>
+            <h2 className="text-lead font-bold tracking-tight">Giá trên 360đẹp</h2>
             <ul className="mt-3 divide-y divide-line">
               {templates.map((t) => {
                 const band = priceBand(t)
@@ -283,7 +283,7 @@ export default async function CityCategoryPage({ params }: { params: Params }) {
           title={`${categoryPhrase(category)} ở thành phố khác`}
           links={CITIES.filter((c) => c !== city).map((c) => ({ href: `/${slugOfCity(c)}/${category.id}`, label: landingTitle(category, c) }))}
         />
-        {VERTICALS.filter((v) => v.id !== category.vertical).map((v) => (
+        {OPEN_VERTICALS.filter((v) => v.id !== category.vertical).map((v) => (
           <LinkGroup
             key={v.id}
             title={`${v.label} ở ${city}`}

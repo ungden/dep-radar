@@ -38,8 +38,8 @@ export function ServiceMenu({
   if (!services.length)
     return (
       <EmptyState
-        title={`${capitalize(pro ? personWord(pro.categories) : "người làm")} đang cập nhật bảng giá`}
-        text="Quay lại sau, hoặc đăng yêu cầu để người làm khác quanh bạn nhận việc."
+        title={`${capitalize(pro ? personWord(pro.categories) : "Artist")} đang cập nhật bảng giá`}
+        text="Quay lại sau, hoặc đăng yêu cầu để Artist khác quanh bạn nhận việc."
       />
     )
 
@@ -66,7 +66,7 @@ export function ServiceMenu({
         ))}
       </ul>
       <p className="mt-4 text-meta leading-relaxed text-muted">
-        Tên dịch vụ, nội dung và mức giá do 360dep chuẩn hoá, nên bạn so sánh được giữa các hồ sơ. Phí di chuyển và phí đặt
+        Tên dịch vụ, nội dung và mức giá do 360đẹp chuẩn hoá, nên bạn so sánh được giữa các hồ sơ. Phí di chuyển và phí đặt
         gấp (nếu có) hiện rõ trước khi bạn xác nhận.
       </p>
     </div>
@@ -117,7 +117,7 @@ function ServiceCard({ pro, proId, service, bookable, initialVariant, workId }: 
               onClick={() => setVariantId(v.id)}
               className={cn(
                 "relative h-9 shrink-0 rounded-full border px-4 text-meta font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
-                v.id === variant.id ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+                v.id === variant.id ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-ink",
               )}
             >
               {v.label}
@@ -159,7 +159,7 @@ function ServiceCard({ pro, proId, service, bookable, initialVariant, workId }: 
       {/* The partner's own words on this package; without them, the catalogue's "Bao gồm" below says it. */}
       {service.notes?.[variant.id] && (
         <div className="mt-3 rounded-xl bg-subtle px-3 py-2.5">
-          <p className="text-label font-semibold text-ink-soft">{pro?.name ?? "Người làm"} ghi rõ gói này</p>
+          <p className="text-label font-semibold text-ink-soft">{pro?.name ?? "Artist"} ghi rõ gói này</p>
           <p className="mt-0.5 whitespace-pre-line text-body text-ink">{service.notes[variant.id]}</p>
         </div>
       )}

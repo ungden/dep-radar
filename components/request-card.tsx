@@ -11,7 +11,7 @@ import { cn, formatDateLong, formatDuration, formatPrice } from "@/lib/utils"
 
 export function JobStatusLabel({ job }: { job: JobPost }) {
   const map = {
-    open: ["Đang tìm người làm", "bg-warning-soft text-warning"],
+    open: ["Đang tìm Artist", "bg-warning-soft text-warning"],
     booked: ["Đã có người nhận", "bg-success-soft text-success"],
     closed: ["Đã đóng", "bg-canvas text-muted"],
   } as const

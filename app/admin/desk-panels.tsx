@@ -314,11 +314,11 @@ export function FinancePanel({ pros }: { pros: AdminPro[] }) {
             <Line label="Vắng mặt" value={String(s.noShows)} />
             <Line label="Hết hạn / bị từ chối" value={String(s.expired)} />
             <Line label="Phí đã trừ vào ví" value={formatPrice(s.feesCharged)} />
-            <Line label="Voucher 360dep chi" value={formatPrice(s.voucherCredits)} />
+            <Line label="Voucher 360đẹp chi" value={formatPrice(s.voucherCredits)} />
             <Line label="Thưởng giới thiệu" value={formatPrice(s.referralPaid)} />
             <Line label="Bù khách vắng mặt" value={formatPrice(s.noShowComp)} />
             <Line label="Điều chỉnh / hoàn" value={formatPrice(s.adjustments)} />
-            <Line label="Ví dư (360dep giữ hộ)" value={formatPrice(s.credit)} />
+            <Line label="Ví dư (360đẹp giữ hộ)" value={formatPrice(s.credit)} />
           </Card>
 
           <Card className="p-4">

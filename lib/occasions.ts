@@ -1,4 +1,5 @@
-import { getTemplate } from "./catalog"
+import { getTemplate, openCategory } from "./catalog"
+import { MODEL_SERVICES_OPEN } from "./launch"
 import type { ServiceTemplate } from "./types"
 
 /**
@@ -52,7 +53,7 @@ export const OCCASIONS: Occasion[] = [
   {
     id: "shop-online",
     title: "Chụp cho shop online",
-    subtitle: "Mẫu, makeup, người chụp và clip sản phẩm",
+    subtitle: MODEL_SERVICES_OPEN ? "Mẫu, makeup, người chụp và clip sản phẩm" : "Makeup, chụp sản phẩm và quay clip ngắn",
     templates: ["model-lookbook", "makeup-photo", "product-lifestyle", "video-short"],
     months: [],
   },
@@ -82,7 +83,7 @@ export const OCCASIONS: Occasion[] = [
 export const getOccasion = (id: string) => OCCASIONS.find((o) => o.id === id)
 
 export function occasionTemplates(o: Occasion): ServiceTemplate[] {
-  return o.templates.map((id) => getTemplate(id)).filter((t): t is ServiceTemplate => Boolean(t))
+  return o.templates.map((id) => getTemplate(id)).filter((t): t is ServiceTemplate => Boolean(t) && openCategory(t!.category))
 }
 
 /** Vietnam wall-clock month and weekday, whatever the server's timezone. */
@@ -119,6 +120,8 @@ export function suggestionsFor(date: Date): Suggestion[] {
   out.push({ label: "Chụp ảnh đi cafe", href: "/search?category=photophone" })
   if (hour >= 17) out.push({ label: "Massage tối nay", href: "/search?category=massage" })
   out.push({ label: "Quay clip TikTok", href: "/search?category=short-video" })
-  out.push({ label: "Thuê mẫu cho shop", href: "/search?vertical=model" })
+  out.push(
+    MODEL_SERVICES_OPEN ? { label: "Thuê mẫu cho shop", href: "/search?vertical=model" } : { label: "Chụp cho shop online", href: "/dip/shop-online" },
+  )
   return out.slice(0, 5)
 }

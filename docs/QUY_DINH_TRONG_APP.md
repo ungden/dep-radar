@@ -75,7 +75,7 @@ Hai nút điền sẵn vào ô nhắn tin, Artist vẫn sửa được trước 
 
 **Khi nào nhắn được:** cuộc trò chuyện mở khi người làm nhận lịch và đóng khi lịch kết thúc.
 
-- Trước khi nhận: "Nhắn tin mở khi người làm nhận lịch."
+- Trước khi nhận: "Nhắn tin mở khi Artist nhận lịch."
 - Sau khi kết thúc: "Lịch hẹn đã kết thúc nên cuộc trò chuyện đã đóng. Cần gì thêm, hãy đặt lịch mới hoặc liên hệ hỗ trợ."
 
 ## 4. Đối tác

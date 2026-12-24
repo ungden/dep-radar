@@ -25,7 +25,7 @@ export function BookingLink({ slug, published, className }: { slug: string; publ
           ? "Gửi cho khách quen: họ xem tác phẩm, bảng giá và đặt giờ trống của bạn."
           : "Link chạy khi bạn đã mở hồ sơ. Trước đó, khách mở link sẽ không thấy trang của bạn."
       }
-      shareTitle="Đặt lịch với mình trên 360dep"
+      shareTitle="Đặt lịch với mình trên 360đẹp"
       qrFile={`360dep-${slug}-qr.png`}
       className={className}
     />

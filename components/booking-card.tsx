@@ -149,7 +149,7 @@ export function JobBookingRow({ booking, actions }: { booking: Booking; actions?
           </p>
           {booking.discount > 0 && (
             <p className="mt-1 text-label text-ink-soft">
-              Khách dùng voucher −{formatPrice(booking.discount)}: khách trả bạn {formatPrice(booking.quote.total - booking.discount)}, 360dep cộng{" "}
+              Khách dùng voucher −{formatPrice(booking.discount)}: khách trả bạn {formatPrice(booking.quote.total - booking.discount)}, 360đẹp cộng{" "}
               {formatPrice(booking.discount)} vào ví khi xong.
             </p>
           )}
@@ -238,7 +238,7 @@ export function DeclineForm({
             onClick={() => setReason(reason === r ? "" : r)}
             className={cn(
               "rounded-full border px-3 py-1.5 text-meta",
-              reason === r ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink",
+              reason === r ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink",
             )}
           >
             {r}

@@ -33,7 +33,7 @@ export function useCreditNote(): string {
   const state = useApp()
   const auto = state.platform.bankLinked && Boolean(state.myWallet?.payCode)
   if (auto) return "Chuyển đúng nội dung là tiền tự vào ví khi ngân hàng báo có, không cần chờ ai."
-  return "Hiện nhân viên 360dep đối chiếu sao kê rồi cộng vào ví bằng tay, trong giờ làm việc. Nhớ ghi đúng nội dung để tiền vào đúng ví."
+  return "Hiện nhân viên 360đẹp đối chiếu sao kê rồi cộng vào ví bằng tay, trong giờ làm việc. Nhớ ghi đúng nội dung để tiền vào đúng ví."
 }
 
 export function WalletTopUp({ balance, className }: { balance: number; className?: string }) {
@@ -65,7 +65,7 @@ export function WalletTopUp({ balance, className }: { balance: number; className
       <div className={cn("mt-4 rounded-[var(--radius-md)] bg-subtle p-3.5 text-meta text-ink-soft", className)}>
         <p className="text-body font-semibold text-ink">Nạp ví</p>
         <p className="mt-1">
-          Hiện nạp ví do nhân viên 360dep ghi nhận bằng tay, chưa tự động.{" "}
+          Hiện nạp ví do nhân viên 360đẹp ghi nhận bằng tay, chưa tự động.{" "}
           <a href={support.href} {...(support.external ? { target: "_blank", rel: "noreferrer" } : {})} className="text-accent underline underline-offset-2">
             Liên hệ hỗ trợ
           </a>{" "}

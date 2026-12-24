@@ -8,7 +8,7 @@ import { CategoryIcon } from "@/components/category-icon"
 import { CATEGORY_TINTS } from "@/lib/design/category-icons"
 import { VerifiedMark } from "@/components/trust"
 import { Avatar } from "@/components/ui"
-import { CATEGORIES, VERTICALS, categoryLabel } from "@/lib/catalog"
+import { CATEGORIES, OPEN_CATEGORIES, OPEN_VERTICALS, categoryLabel } from "@/lib/catalog"
 import { actions, useAct } from "@/lib/client-actions"
 import { trackWork } from "@/lib/feed-events"
 import type { VerticalFilter } from "@/lib/feed"
@@ -64,7 +64,7 @@ export function VerticalSwitch({
   onChange: (v: VerticalFilter) => void
   className?: string
 }) {
-  const items: { id: VerticalFilter; label: string }[] = [{ id: "all", label: "Tất cả" }, ...VERTICALS]
+  const items: { id: VerticalFilter; label: string }[] = [{ id: "all", label: "Tất cả" }, ...OPEN_VERTICALS]
   return (
     // Keep full labels readable; overflow stays inside this horizontal row.
     <div role="radiogroup" aria-label="Ngành" className={cn("no-scrollbar flex gap-2 overflow-x-auto pb-1", className)}>
@@ -81,7 +81,7 @@ export function VerticalSwitch({
             onClick={() => onChange(it.id)}
             className={cn(
               "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4.5 text-[15px] font-semibold transition-colors",
-              active ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+              active ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-ink",
             )}
           >
             {it.id !== "all" && (
@@ -110,7 +110,7 @@ export function VerticalSwitch({
  */
 export function CategoryBubbles({ vertical = "all", className }: { vertical?: VerticalFilter; className?: string }) {
   const state = useApp()
-  const list = CATEGORIES.filter((c) => vertical === "all" || c.vertical === vertical)
+  const list = OPEN_CATEGORIES.filter((c) => vertical === "all" || c.vertical === vertical)
   const cover = (id: CategoryId) => state.works.find((w) => w.category === id && w.images[0])?.images[0]
   return (
     <div className={cn("no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:gap-6 md:px-0", className)}>
@@ -327,7 +327,7 @@ export function LevelBadge({ proId, category, className }: { proId: string; cate
   if (level === null) return null
   return (
     <span
-      title="Mức giá người làm tự chọn, không phải chứng nhận tay nghề"
+      title="Mức giá Artist tự chọn, không phải chứng nhận tay nghề"
       className={cn("inline-flex max-w-full items-center rounded-full bg-subtle px-2 py-0.5 text-label font-semibold text-ink-soft", className)}
     >
       <span className="truncate">

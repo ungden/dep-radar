@@ -68,13 +68,13 @@ export function BookingDesk({ booking: b }: { booking: AdminBookingDetail }) {
         <Money label="Dịch vụ" value={b.servicePrice} />
         {b.travelFee > 0 && <Money label="Phí di chuyển" value={b.travelFee} />}
         {b.urgentFee > 0 && <Money label="Phí gấp" value={b.urgentFee} />}
-        {b.discount > 0 && <Money label="Voucher 360dep" value={-b.discount} />}
+        {b.discount > 0 && <Money label="Voucher 360đẹp" value={-b.discount} />}
         {["cancelled","declined","expired","no_show"].includes(b.status)
           ? <Money label="Giá trị lịch đã đóng" value={0} strong />
           : <Money label="Tổng sau giảm" value={b.total - b.discount} strong />}
         {b.paidAt && <Link className="inline-block py-2 font-semibold text-accent-dark" href={`/admin/cskh?tab=ledger&q=${b.id}`}>Kiểm tra giao dịch QR →</Link>}
         {b.refunded > 0 && <Money label="Đã hoàn" value={b.refunded} />}
-        <Money label="Phí 360dep" value={b.commission} />
+        <Money label="Phí 360đẹp" value={b.commission} />
       </Card>
 
       <Card className="space-y-1 p-3.5 text-meta">

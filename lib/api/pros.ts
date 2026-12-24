@@ -192,7 +192,7 @@ export const getWorkBySlug = cache(async function getWorkBySlug(slug: string) {
     images: data.image_paths ?? [],
     kind: data.kind === "before_after" ? ("before_after" as const) : ("work" as const),
     proSlug: pro?.slug ?? "",
-    proName: pro?.display_name ?? "Chuyên viên",
+    proName: pro?.display_name ?? "Artist",
     proTitle: pro?.title ?? "",
   }
 })

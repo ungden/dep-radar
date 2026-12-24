@@ -39,12 +39,12 @@ export function BookingTimeline({ booking }: { booking: Booking }) {
                 : booking.status === "no_show"
                   ? "Khách vắng mặt"
                   : booking.cancelledBy === "pro" && booking.cancelReason === "Người làm không đến"
-                    ? "Người làm không đến"
+                    ? "Artist không đến"
                     : "Đã huỷ",
           done: true,
           bad: true,
         }
-      : { label: "Người làm nhận lịch, mở nhắn tin", done: accepted, current: booking.status === "pending" },
+      : { label: "Artist nhận lịch, mở nhắn tin", done: accepted, current: booking.status === "pending" },
     ...(ended
       ? []
       : [
@@ -52,7 +52,7 @@ export function BookingTimeline({ booking }: { booking: Booking }) {
           ...(booking.atHome
             ? [
                 {
-                  label: "Người làm đang di chuyển",
+                  label: "Artist đang di chuyển",
                   done: Boolean(booking.departedAt) || booking.status === "in_progress" || completed,
                   current: booking.status === "confirmed" && Boolean(booking.departedAt),
                   when: booking.departedAt ? localTime(booking.departedAt) : undefined,
@@ -94,7 +94,7 @@ export function BookingTimeline({ booking }: { booking: Booking }) {
           <span
             className={cn(
               "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-              s.bad ? "border-danger bg-danger text-white" : s.done ? "border-ink bg-ink text-white" : s.current ? "border-ink bg-surface" : "border-line bg-surface",
+              s.bad ? "border-danger bg-danger text-white" : s.done ? "border-accent bg-accent text-white" : s.current ? "border-accent bg-surface" : "border-line bg-surface",
             )}
           >
             {s.done && !s.bad && <Check className="size-3.5" />}
@@ -231,7 +231,7 @@ export function CustomerHistory({ booking }: { booking: Booking }) {
       <section className="rounded-[var(--radius-lg)] bg-subtle px-4 py-3">
         {/* Not "khách mới": a customer can have finished jobs nobody reviewed. */}
         <p className="text-body font-semibold">{visitsWithMe ? `Khách quen · đã làm với bạn ${visitsWithMe} lần` : "Chưa có đánh giá về khách này"}</p>
-        <p className="text-meta text-ink-soft">Chưa người làm nào trên 360dep chấm điểm khách này.</p>
+        <p className="text-meta text-ink-soft">Chưa Artist nào trên 360đẹp chấm điểm khách này.</p>
       </section>
     )
   }
@@ -245,7 +245,7 @@ export function CustomerHistory({ booking }: { booking: Booking }) {
         Khách được chấm {average.toFixed(1)}/5 · {reviews.length} lượt
       </p>
       <p className="text-meta text-ink-soft">
-        Người làm trên 360dep đánh giá sau khi làm xong
+        Artist trên 360đẹp đánh giá sau khi làm xong
         {visitsWithMe ? ` · đã làm với bạn ${visitsWithMe} lần` : ""}.
       </p>
       {withText.length > 0 && (
@@ -307,7 +307,7 @@ export function CustomerFinish({ booking, waitingForQr = false }: { booking: Boo
             )}
             {job.reportNoShow && (
               <Button variant="danger" size="sm" onClick={() => setConfirm("noshow")}>
-                <UserX className="size-4" /> Người làm không đến
+                <UserX className="size-4" /> Artist không đến
               </Button>
             )}
           </div>
@@ -318,7 +318,7 @@ export function CustomerFinish({ booking, waitingForQr = false }: { booking: Boo
         <span>
           {job.autoCompleteAt
             ? `Lịch có thể tự hoàn thành từ ${when(job.autoCompleteAt.toISOString())} nếu không có báo cáo đang xử lý.`
-            : "Từ giờ hẹn, bạn có thể xác nhận khi đã làm xong. Nếu người làm không tới, hãy báo trong lịch hẹn."}
+            : "Từ giờ hẹn, bạn có thể xác nhận khi đã làm xong. Nếu Artist không tới, hãy báo trong lịch hẹn."}
         </span>
       </p>
       {error && <p className="mt-2 text-body text-danger">{error}</p>}
@@ -344,28 +344,28 @@ export function CustomerFinish({ booking, waitingForQr = false }: { booking: Boo
       <Sheet
         open={confirm === "noshow"}
         onClose={() => setConfirm(null)}
-        title="Người làm không đến?"
+        title="Artist không đến?"
         footer={
           <div className="grid grid-cols-2 gap-2">
             <Button variant="ghost" onClick={() => setConfirm(null)}>
               Quay lại
             </Button>
-            <Button variant="danger" onClick={() => run(() => actions.reportProNoShow(booking.id, detail), "Đã báo người làm không đến")}>
+            <Button variant="danger" onClick={() => run(() => actions.reportProNoShow(booking.id, detail), "Đã báo Artist không đến")}>
               Báo không đến
             </Button>
           </div>
         }
       >
         <p className="text-body">
-          Lịch hẹn sẽ được huỷ, bạn không mất phí, và 360dep nhận báo cáo để xem xét. Chỉ báo khi {booking.proName} thật sự không đến.
+          Lịch hẹn sẽ được huỷ, bạn không mất phí, và 360đẹp nhận báo cáo để xem xét. Chỉ báo khi {booking.proName} thật sự không đến.
         </p>
         <textarea
           rows={3}
           maxLength={1000}
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
-          aria-label="Ghi chú cho 360dep"
-          placeholder="Ghi chú cho 360dep (tuỳ chọn): đã gọi chưa, chờ bao lâu…"
+          aria-label="Ghi chú cho 360đẹp"
+          placeholder="Ghi chú cho 360đẹp (tuỳ chọn): đã gọi chưa, chờ bao lâu…"
           className={cn(inputClass, "mt-3 resize-none text-body")}
         />
       </Sheet>
@@ -386,7 +386,7 @@ export function NoShowDispute({ booking }: { booking: Booking }) {
   if (booking.disputed)
     return (
       <p className="rounded-[var(--radius-lg)] bg-subtle px-4 py-3 text-body">
-        Bạn đã khiếu nại việc báo vắng mặt. 360dep đang xem xét và sẽ liên hệ nếu cần thêm thông tin.
+        Bạn đã khiếu nại việc báo vắng mặt. 360đẹp đang xem xét và sẽ liên hệ nếu cần thêm thông tin.
       </p>
     )
   const until = new Date(booking.cancelledAt).getTime() + 24 * 3_600_000
@@ -401,7 +401,7 @@ export function NoShowDispute({ booking }: { booking: Booking }) {
     >
       <p className="text-body font-bold">{booking.proName} báo bạn vắng mặt</p>
       <p className="mt-1 text-meta text-ink-soft">
-        Nếu có nhầm lẫn, kể lại chuyện gì đã xảy ra trước {when(new Date(until).toISOString())}. 360dep xem xét rồi mới xử lý.
+        Nếu có nhầm lẫn, kể lại chuyện gì đã xảy ra trước {when(new Date(until).toISOString())}. 360đẹp xem xét rồi mới xử lý.
       </p>
       <textarea
         rows={3}
@@ -409,7 +409,7 @@ export function NoShowDispute({ booking }: { booking: Booking }) {
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         aria-label="Chuyện gì đã xảy ra"
-        placeholder="Mình có mặt đúng giờ, đã gọi người làm 2 lần…"
+        placeholder="Mình có mặt đúng giờ, đã gọi Artist 2 lần…"
         className={cn(inputClass, "mt-3 resize-none text-body")}
       />
       <p className="mt-1 text-label text-muted">Ít nhất 10 ký tự.</p>
@@ -452,7 +452,7 @@ export function VoucherPanel({ booking }: { booking: Booking }) {
   return (
     <div className="rounded-[var(--radius-lg)] border border-line bg-surface p-4">
       <p className="flex items-center gap-2 text-body font-bold">
-        <Ticket className="size-4" /> Bạn có voucher 360dep
+        <Ticket className="size-4" /> Bạn có voucher 360đẹp
       </p>
       <ul className="mt-2 space-y-2">
         {usable.map((v) => (
@@ -464,7 +464,7 @@ export function VoucherPanel({ booking }: { booking: Booking }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-label text-muted">Bạn trả người làm ít hơn; 360dep trả phần voucher cho người làm khi xong.</p>
+      <p className="mt-2 text-label text-muted">Bạn trả Artist ít hơn; 360đẹp trả phần voucher cho Artist khi xong.</p>
       {error && <p className="mt-2 text-meta text-danger">{error}</p>}
     </div>
   )
@@ -519,7 +519,7 @@ export function ReviewCustomer({ booking }: { booking: Booking }) {
     >
       <p className="text-body font-bold">Đánh giá khách để xem khách đánh giá bạn</p>
       <p className="mt-0.5 text-meta text-ink-soft">
-        {booking.customerName} thế nào? Còn {period.daysLeft} ngày để đánh giá. Người làm khác thấy đánh giá này khi khách đặt lịch với họ. Không
+        {booking.customerName} thế nào? Còn {period.daysLeft} ngày để đánh giá. Artist khác thấy đánh giá này khi khách đặt lịch với họ. Không
         sửa được sau khi gửi.
       </p>
       <div className="mt-2 flex gap-1" role="radiogroup" aria-label="Số sao">
@@ -537,7 +537,7 @@ export function ReviewCustomer({ booking }: { booking: Booking }) {
         placeholder={rating > 0 && rating <= 2 ? "Lý do (bắt buộc, ít nhất 10 ký tự)" : "Đúng giờ, lịch sự… (tuỳ chọn)"}
         className={cn(inputClass, "mt-2")}
       />
-      {needsReason && <p className="mt-1 text-label text-warning">Từ 2 sao trở xuống, cho người làm khác biết lý do (ít nhất 10 ký tự).</p>}
+      {needsReason && <p className="mt-1 text-label text-warning">Từ 2 sao trở xuống, cho Artist khác biết lý do (ít nhất 10 ký tự).</p>}
       <p className="mt-2 text-label text-muted">{PARTNER_REVIEW_NOTICE}</p>
       <Button type="submit" size="sm" className="mt-3" disabled={!rating || needsReason}>
         Gửi đánh giá

@@ -15,11 +15,10 @@ import { PublishProgress } from "@/components/publish-progress"
 import { RequestCard } from "@/components/request-card"
 import { RequireSession } from "@/components/require-session"
 import { buttonClass, Card, LogoMark, Toggle } from "@/components/ui"
-import { IDENTITY_VERIFICATION_OPEN } from "@/lib/launch"
+import { IDENTITY_VERIFICATION_OPEN, MODEL_SERVICES_OPEN } from "@/lib/launch"
 import { hasMcnMembership } from "@/lib/mcn-types"
 import { supabaseBrowser } from "@/lib/supabase/client"
 import { jobEligibility } from "@/lib/api/actions"
-import { POLICY } from "@/lib/pricing"
 import { actions, useAct } from "@/lib/client-actions"
 import { proView, useApp } from "@/lib/store"
 import type { JobEligibility, Pro } from "@/lib/types"
@@ -135,8 +134,8 @@ function Dashboard() {
             ))}
           </ul>
           <p className="mt-2 text-meta text-ink-soft">
-            Xem giờ, địa chỉ, yêu cầu rồi bấm Nhận lịch; nhận rồi thì hai bên nhắn tin, gọi được cho nhau. Quá{" "}
-            {POLICY.confirmWithinHours} giờ, yêu cầu tự hết hạn và khung giờ được trả lại.
+            Xem giờ, địa chỉ, yêu cầu rồi bấm Nhận lịch; nhận rồi thì hai bên nhắn tin, gọi được cho nhau. Quá
+            hạn ghi trên lịch, yêu cầu tự hết hạn và khung giờ được trả lại.
           </p>
         </section>
       )}
@@ -211,12 +210,14 @@ function Dashboard() {
         <h2 className="mb-3 text-[20px] font-bold tracking-tight">Làm nhanh</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Shortcut href="/studio/works" icon={<ImagePlus className="size-5" />} title="Đăng tác phẩm" text="Ảnh, trước/sau, clip" />
-          <Shortcut
-            href="/studio/tuyen-mau"
-            icon={<Users className="size-5" />}
-            title="Tuyển mẫu"
-            text={waitingApplicants ? `${waitingApplicants} người đang chờ bạn chọn` : myCastings.length ? `${myCastings.length} tin đang mở` : "Tìm mẫu luyện tay, chụp portfolio"}
-          />
+          {MODEL_SERVICES_OPEN || myCastings.length ? (
+            <Shortcut
+              href="/studio/tuyen-mau"
+              icon={<Users className="size-5" />}
+              title="Tuyển mẫu"
+              text={waitingApplicants ? `${waitingApplicants} người đang chờ bạn chọn` : myCastings.length ? `${myCastings.length} tin đang mở` : "Tìm mẫu luyện tay, chụp portfolio"}
+            />
+          ) : null}
           <Shortcut href="/studio/services" icon={<Tags className="size-5" />} title="Bảng giá" text="Dịch vụ và giá của bạn" />
           {inNetwork ? <Shortcut href="/studio/network" icon={<Users className="size-5" />} title="Nhóm MCN của tôi" text="Lời mời, quyền lợi & hợp tác" /> : null}
           <Shortcut href="/studio/thanh-toan" icon={<QrCode className="size-5" />} title="Nhận tiền & mã QR" text="Tài khoản ngân hàng, QR cho khách quét" />
@@ -233,8 +234,8 @@ function Dashboard() {
             <Shortcut
               href="/gioi-thieu"
               icon={<Gift className="size-5" />}
-              title="Giới thiệu người làm"
-              text={`Giới thiệu người làm khác, nhận ${formatPrice(state.platform.referralProAmount)} vào ví`}
+              title="Giới thiệu Artist"
+              text={`Giới thiệu Artist khác, nhận ${formatPrice(state.platform.referralProAmount)} vào ví`}
             />
           )}
         </div>

@@ -4,9 +4,8 @@ import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { WardSelect } from "@/components/ward-select"
 import { Button, Field, PageHeader, inputClass } from "@/components/ui"
-import { IDENTITY_VERIFICATION_OPEN } from "@/lib/launch"
 import { SPA_CATEGORIES } from "@/lib/spa"
-import { CATEGORIES, VERTICALS } from "@/lib/catalog"
+import { CATEGORIES, OPEN_VERTICALS } from "@/lib/catalog"
 import { fetchPartnerSetup, saveProProfile } from "@/lib/api/actions"
 import { becomePro } from "@/lib/auth/actions"
 import { CITIES, districtsOf } from "@/lib/geo"
@@ -101,27 +100,23 @@ function OnboardingForm() {
           <p className="mb-2 text-body font-semibold">Bạn nhận làm việc gì?</p>
           <p className="-mt-1 mb-3 text-meta text-muted">Chọn một hoặc nhiều. Bạn chỉ đăng được dịch vụ thuộc những mục đã chọn.</p>
           <div className="space-y-3">
-            {VERTICALS.filter((v) => !spa || v.id === "beauty").map((v) => (
+            {OPEN_VERTICALS.filter((v) => !spa || v.id === "beauty").map((v) => (
               <div key={v.id}>
                 <p className="mb-1.5 text-meta text-muted">{v.label}</p>
                 <div className="flex flex-wrap gap-2">
                   {CATEGORIES.filter((c) => c.vertical === v.id && (!spa || (SPA_CATEGORIES as readonly string[]).includes(c.id))).map((c) => {
-                    // Model services need a verified identity, which opens later (lib/launch.ts).
-                    const later = !IDENTITY_VERIFICATION_OPEN && c.vertical === "model"
                     return (
                       <button
                         key={c.id}
                         type="button"
-                        disabled={later}
                         aria-pressed={categories.includes(c.id)}
                         onClick={() => toggle(c.id)}
                         className={cn(
-                          "min-h-12 rounded-full border px-4 text-body font-medium transition-colors disabled:opacity-50",
-                          categories.includes(c.id) ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+                          "min-h-12 rounded-full border px-4 text-body font-medium transition-colors",
+                          categories.includes(c.id) ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-ink",
                         )}
                       >
                         {c.label}
-                        {later && " · sắp mở"}
                       </button>
                     )
                   })}

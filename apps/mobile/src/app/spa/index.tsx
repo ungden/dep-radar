@@ -92,6 +92,8 @@ export default function SpaList() {
           <EmptyState
             title={browse.spas.length ? "Không có spa khớp bộ lọc" : "Chưa có spa ở khu vực này"}
             text={browse.spas.length ? "Bỏ bớt bộ lọc để xem thêm spa." : "360đẹp đang mời thêm spa. Bạn có thể đặt Artist đến tận nơi."}
+            action={browse.spas.length ? undefined : "Đặt Artist đến tận nơi"}
+            onAction={() => router.push("/yeu-cau/moi")}
           />
         }
         renderItem={({ item, index }) => (

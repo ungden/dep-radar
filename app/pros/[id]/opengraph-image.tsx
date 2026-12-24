@@ -4,7 +4,7 @@ import { absoluteUrl } from "@/lib/env"
 import { OG, OG_SIZE, OgBrand, ogFonts, ogPhoto, vnd } from "@/lib/og"
 import { showsAverage } from "@/lib/connection"
 
-export const alt = "Hồ sơ người làm trên 360đẹp"
+export const alt = "Hồ sơ Artist trên 360đẹp"
 export const size = OG_SIZE
 export const contentType = "image/png"
 

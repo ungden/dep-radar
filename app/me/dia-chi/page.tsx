@@ -28,7 +28,7 @@ function Addresses() {
   return (
     <div className="space-y-4">
       <p className="text-body text-ink-soft">
-        Người làm đi tới đây, và khoảng cách quyết định phí di chuyển. Địa chỉ chỉ bạn và người làm đã nhận lịch của
+        Artist đi tới đây, và khoảng cách quyết định phí di chuyển. Địa chỉ chỉ bạn và Artist đã nhận lịch của
         bạn nhìn thấy.
       </p>
 

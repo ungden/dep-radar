@@ -21,6 +21,9 @@ const STOP = new Set(
     .split(" "),
 )
 
+/** The app says "Artist"; people still type "người làm", "chuyên viên" or "KTV". */
+const sameWord = (folded: string) => folded.replace(/\b(nguoi lam|chuyen vien|ky thuat vien|ktv)\b/g, "artist")
+
 export function terms(text: string): string[] {
   return fold(text)
     .split(" ")
@@ -41,18 +44,19 @@ export interface Searchable {
  * are everywhere.
  */
 export function searchHelp<T extends Searchable>(entries: T[], query: string, limit = 8): T[] {
-  const words = terms(query)
+  const asked = sameWord(fold(query))
+  const words = terms(asked)
   if (!words.length) return []
   // Pairs keep the small words: "khong den" is what tells "did not come" from "came late".
-  const all = fold(query).split(" ")
+  const all = asked.split(" ")
   const pairs = all
     .slice(1)
     .map((w, i) => [all[i], w] as const)
     .filter(([a, b]) => !(STOP.has(a) && STOP.has(b)))
     .map(([a, b]) => `${a} ${b}`)
   const scored = entries.map((entry) => {
-    const head = ` ${fold(`${entry.q} ${(entry.keywords ?? []).join(" ")}`)} `
-    const body = ` ${fold(entry.a)} `
+    const head = ` ${sameWord(fold(`${entry.q} ${(entry.keywords ?? []).join(" ")}`))} `
+    const body = ` ${sameWord(fold(entry.a))} `
     let score = 0
     for (const w of words) {
       if (head.includes(` ${w}`)) score += 3

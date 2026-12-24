@@ -56,6 +56,7 @@ describe("help search", () => {
   it("finds an answer typed without accents", () => {
     expect(searchHelp(entriesFor("khach"), "huy lich co mat phi khong")[0]?.id).toBe("k-huy")
     expect(searchHelp(entriesFor("khach"), "nguoi lam khong den")[0]?.id).toBe("k-nguoi-lam-khong-den")
+    expect(searchHelp(entriesFor("khach"), "artist khong den")[0]?.id).toBe("k-nguoi-lam-khong-den")
     expect(searchHelp(entriesFor("doi-tac"), "nap tien vao vi")[0]?.id).toBe("d-nap-tien")
   })
 

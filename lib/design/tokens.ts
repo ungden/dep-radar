@@ -26,12 +26,12 @@ export const colors = {
    * `line` stays for dividers and card edges, which are decoration.
    */
   lineStrong: "#948B83",
-  /** Text and the selected state of chips and tabs. 18.7:1 on surface. */
+  /** Text and dark buttons. 18.7:1 on surface. */
   ink: "#141213",
   inkSoft: "#3D3739",
   /** 6.0:1 on canvas, 5.5:1 on subtle. Secondary text, never body copy. */
   muted: "#655E60",
-  /** Son hồng: the main button, links, the saved heart. */
+  /** Son hồng: the main button, links, prices, the saved heart, and every selected chip, tab and option (owner, 03/11/2026). */
   accent: "#BB3460",
   accentDark: "#9A2A4F",
   accentSoft: "#FCEAF0",

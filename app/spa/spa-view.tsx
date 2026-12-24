@@ -8,7 +8,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { DataUnavailable } from "@/components/data-unavailable"
-import { EmptyState, PageSkeleton } from "@/components/ui"
+import { ButtonLink, EmptyState, PageSkeleton } from "@/components/ui"
 import { IllustrationBadge } from "@/components/shop"
 import { getTemplate } from "@/lib/catalog"
 import { actions } from "@/lib/client-actions"
@@ -97,6 +97,7 @@ function SpaList() {
           <EmptyState
             title={spas.length ? "Không có spa khớp bộ lọc" : "Chưa có spa ở khu vực này"}
             text={spas.length ? "Bỏ bớt bộ lọc để xem thêm spa." : "360đẹp đang mời thêm spa. Bạn có thể đặt Artist đến tận nơi."}
+            action={spas.length ? undefined : <ButtonLink href="/dat-lich">Đặt Artist đến tận nơi</ButtonLink>}
           />
         </div>
       )}
@@ -112,7 +113,7 @@ function Toggle({ active, solid, onClick, children }: { active: boolean; solid?:
       aria-pressed={active}
       className={cn(
         "min-h-10 rounded-full border px-4 text-meta font-semibold transition-colors",
-        solid ? "border-ink bg-ink text-white" : active ? "border-accent bg-accent-soft text-accent-dark" : "border-line bg-surface text-ink hover:border-line-strong",
+        solid ? "border-accent bg-accent text-white" : active ? "border-accent bg-accent-soft text-accent-dark" : "border-line bg-surface text-ink hover:border-line-strong",
       )}
     >
       {children}

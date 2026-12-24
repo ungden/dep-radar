@@ -10,7 +10,7 @@ import { webLink } from "./links"
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 
 export function routeForLink(link: string): Href | null {
-  const path = link.replace(/^https?:\/\/(www\.)?360dep\.vn/, "").split(/[?#]/)[0].replace(/\/$/, "") || "/"
+  const path = link.replace(/^https?:\/\/(www\.)?360đẹp\.vn/, "").split(/[?#]/)[0].replace(/\/$/, "") || "/"
   let m: RegExpMatchArray | null
   if ((m = path.match(new RegExp(`^/bookings/(${UUID})/review$`, "i")))) return { pathname: "/danh-gia/[bookingId]", params: { bookingId: m[1] } }
   if ((m = path.match(new RegExp(`^/bookings/(${UUID})$`, "i")))) return { pathname: "/bookings/[id]", params: { id: m[1] } }

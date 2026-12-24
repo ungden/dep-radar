@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
       <Logo size="lg" />
       <h1 className="mt-4 text-[28px] font-bold tracking-tight">Quên mật khẩu</h1>
       <p className="mt-1 text-body text-ink-soft">
-        Nhập số điện thoại hoặc email của tài khoản. 360dep gửi link đặt lại mật khẩu tới email của tài khoản đó.
+        Nhập số điện thoại hoặc email của tài khoản. 360đẹp gửi link đặt lại mật khẩu tới email của tài khoản đó.
       </p>
       <ForgotForm />
     </div>

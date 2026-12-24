@@ -80,7 +80,7 @@ export function ReviewItem({ review, onReply }: { review: Review; onReply?: (tex
           <p className="flex flex-wrap items-center gap-1.5 text-body font-semibold">
             {review.author}
             <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-label font-semibold text-success">
-              <BadgeCheck className="size-3" /> Đã đặt qua 360dep
+              <BadgeCheck className="size-3" /> Đã đặt qua 360đẹp
             </span>
           </p>
           <p className="truncate text-meta text-muted">
@@ -107,7 +107,7 @@ export function ReviewItem({ review, onReply }: { review: Review; onReply?: (tex
       {review.reply && (
         <div className="mt-3 rounded-[var(--radius-md)] bg-subtle px-3.5 py-3 text-body">
           <p className="mb-1 flex items-center gap-1.5 text-meta font-semibold text-ink">
-            <MessageCircleReply className="size-4" /> Người làm trả lời
+            <MessageCircleReply className="size-4" /> Artist trả lời
           </p>
           <p className="text-ink-soft">{review.reply}</p>
         </div>

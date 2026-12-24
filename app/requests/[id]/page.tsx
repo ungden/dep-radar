@@ -51,14 +51,14 @@ function RequestDetail() {
         <div className="rounded-2xl bg-subtle px-4 py-3.5">
           <p className="flex items-center gap-2 text-body font-semibold text-accent-dark">
             <Hourglass className="size-4 shrink-0" />
-            Đang tìm người làm
+            Đang tìm Artist
             {job.notified !== null && job.notified > 0 && ` · đã báo cho ${job.notified} người`}
           </p>
           <p className="mt-1 text-meta text-ink-soft">
             {job.notified === 0
-              ? "Lúc đăng chưa có người làm nào rảnh và nhận dịch vụ này gần bạn. "
-              : "Người làm nhận trước sẽ làm với giá trên. "}
-            Người làm vào mục Việc mới vẫn thấy yêu cầu này cho tới giờ hẹn. Có người nhận, bạn được báo ngay và nhắn tin được
+              ? "Lúc đăng chưa có Artist nào rảnh và nhận dịch vụ này gần bạn. "
+              : "Artist nhận trước sẽ làm với giá trên. "}
+            Artist vào mục Việc mới vẫn thấy yêu cầu này cho tới giờ hẹn. Có người nhận, bạn được báo ngay và nhắn tin được
             với họ trong lịch hẹn.
           </p>
         </div>
@@ -79,7 +79,7 @@ function RequestDetail() {
       )}
 
       {job.status === "closed" && (
-        <p className="rounded-2xl bg-canvas px-4 py-3 text-body text-muted">Yêu cầu đã đóng. Cần làm thì đăng yêu cầu mới hoặc đặt lịch trực tiếp với người làm.</p>
+        <p className="rounded-2xl bg-canvas px-4 py-3 text-body text-muted">Yêu cầu đã đóng. Cần làm thì đăng yêu cầu mới hoặc đặt lịch trực tiếp với Artist.</p>
       )}
 
       {error && (

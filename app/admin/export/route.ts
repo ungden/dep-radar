@@ -55,7 +55,7 @@ export async function GET(req: Request) {
     if (error) return new Response(error.message, { status: 500 })
     body = csv(
       ["Mã lịch chính", "Mã dòng", "Tạo lúc", "Giờ hẹn", "Hoàn thành lúc", "Trạng thái", "Khách", "Người làm", "Dịch vụ", "Gói", "Số lượng",
-       "Giá dịch vụ", "Phí di chuyển", "Phí đặt gấp", "Voucher 360dep", "Giá dòng trước giảm", "Giá trị lịch sau giảm (0 nếu hủy)", "QR đã thu", "Mã thu", "Đối tác xác nhận thu trực tiếp lúc", "Đã hoàn", "Đã chi đối tác", "Mã chi", "Tỷ lệ phí", "Tổng phí trước chia MCN", "Thanh toán"],
+       "Giá dịch vụ", "Phí di chuyển", "Phí đặt gấp", "Voucher 360đẹp", "Giá dòng trước giảm", "Giá trị lịch sau giảm (0 nếu hủy)", "QR đã thu", "Mã thu", "Đối tác xác nhận thu trực tiếp lúc", "Đã hoàn", "Đã chi đối tác", "Mã chi", "Tỷ lệ phí", "Tổng phí trước chia MCN", "Thanh toán"],
       ((data ?? []) as Record<string, unknown>[]).map((r) => [
         r.visit_id, r.booking_id, at(r.created_at), at(r.starts_at), at(r.completed_at), r.status, r.customer_name, r.pro_name,
         r.template_id, r.variant_id, r.quantity, r.service_price, r.travel_fee, r.urgent_fee, r.discount, r.total, r.due, r.received, r.receipt, at(r.direct_confirmed_at), r.refunded, r.artist_paid, r.outgoing_ref,
@@ -78,7 +78,7 @@ export async function GET(req: Request) {
     if (error) return new Response(error.message, { status: 500 })
     const kinds: Record<string, string> = {
       topup: "Nạp ví", commission: "Phí dịch vụ", adjustment: "Điều chỉnh", refund: "Hoàn tiền",
-      no_show_comp: "Bù khách vắng mặt", voucher: "Voucher 360dep trả", referral: "Thưởng giới thiệu",
+      no_show_comp: "Bù khách vắng mặt", voucher: "Voucher 360đẹp trả", referral: "Thưởng giới thiệu",
     }
     body = csv(
       ["Mã", "Thời điểm", "Người làm", "Loại", "Số tiền", "Mã giao dịch", "Ghi chú", "Mã lịch"],

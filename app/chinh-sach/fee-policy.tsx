@@ -14,7 +14,7 @@ export function TopupPolicy() {
       Trả phí bằng chuyển khoản{qr ? " (có mã VietQR trong Ví)" : ""}, nội dung ghi đúng mã nạp riêng của mỗi người làm.{" "}
       {platform.bankLinked
         ? "Tiền vào ví tự động khi ngân hàng báo có."
-        : "Hiện nhân viên 360dep đối chiếu sao kê và cộng vào ví bằng tay, trong giờ làm việc."}
+        : "Hiện nhân viên 360đẹp đối chiếu sao kê và cộng vào ví bằng tay, trong giờ làm việc."}
     </li>
   )
 }

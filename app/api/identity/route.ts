@@ -62,7 +62,7 @@ const MAX_IMAGE_BYTES = 2 * 1024 * 1024
 const MODEL = modelName("gemini")
 const MAX_CHECKS_PER_DAY = 3
 
-const PROMPT = `Bạn là bộ phận xác minh danh tính của 360dep, nền tảng đặt lịch làm đẹp tại Việt Nam.
+const PROMPT = `Bạn là bộ phận xác minh danh tính của 360đẹp, nền tảng đặt lịch làm đẹp tại Việt Nam.
 Người dùng là freelancer đã đồng ý xác minh danh tính. Bạn nhận 3 ảnh theo thứ tự:
 1) mặt trước Căn cước công dân (CCCD) Việt Nam, 2) mặt sau CCCD, 3) ảnh chân dung của người đăng ký đang cầm chính thẻ CCCD đó.
 
@@ -161,7 +161,7 @@ async function callerPro() {
     .select("id, identity_status, adult")
     .eq("id", auth.user.id)
     .maybeSingle()
-  if (!pro) return { error: "Chỉ hồ sơ chuyên viên mới xác minh được.", status: 403 as const }
+  if (!pro) return { error: "Chỉ hồ sơ Artist mới xác minh được.", status: 403 as const }
   // Verified before the age was read (or while under 18): the check may run again,
   // but only to read the age. It never takes the badge away.
   const ageOnly = pro.identity_status === "verified"
@@ -251,7 +251,7 @@ async function record(input: {
         .maybeSingle()
       if (!hash || earlier?.card_hash !== hash) {
         status = "pending"
-        reason = "Cần chụp đúng thẻ CCCD đã dùng để xác minh. Đội ngũ 360dep sẽ kiểm tra thêm."
+        reason = "Cần chụp đúng thẻ CCCD đã dùng để xác minh. Đội ngũ 360đẹp sẽ kiểm tra thêm."
       } else if (!age) {
         status = "pending"
         reason = "AI chưa đọc được ngày sinh trên thẻ. Chụp lại mặt trước rõ hơn nhé."
@@ -294,7 +294,7 @@ async function record(input: {
       .maybeSingle()
     if (clash) {
       // The same card already verified another account: a human should look.
-      input = { ...input, status: "pending", reason: "Thẻ CCCD này đã dùng để xác minh một tài khoản khác. Đội ngũ 360dep sẽ kiểm tra thêm." }
+      input = { ...input, status: "pending", reason: "Thẻ CCCD này đã dùng để xác minh một tài khoản khác. Đội ngũ 360đẹp sẽ kiểm tra thêm." }
     }
   }
 
@@ -411,7 +411,7 @@ export async function POST(request: Request) {
   if (verdict.same_person === "yes" && verdict.confidence >= 0.8) {
     const matched = profileName && verdict.name_on_card ? nameMatches(profileName, verdict.name_on_card) : null
     if (matched === false) {
-      const reason = `Khuôn mặt khớp, nhưng tên trên thẻ (${verdict.name_on_card}) khác tên hồ sơ. Đội ngũ 360dep sẽ kiểm tra thêm.`
+      const reason = `Khuôn mặt khớp, nhưng tên trên thẻ (${verdict.name_on_card}) khác tên hồ sơ. Đội ngũ 360đẹp sẽ kiểm tra thêm.`
       if (proId) await record({ proId, status: "pending", verdict, nameMatched: false, reason, consentAt, salt, ageOnly, images })
       return NextResponse.json({ status: "review", nameOnCard: verdict.name_on_card, reason })
     }
@@ -425,11 +425,11 @@ export async function POST(request: Request) {
       : NextResponse.json({
           status: "review",
           nameOnCard: verdict.name_on_card,
-          reason: outcome.reason ?? "Đội ngũ 360dep sẽ kiểm tra thêm.",
+          reason: outcome.reason ?? "Đội ngũ 360đẹp sẽ kiểm tra thêm.",
         })
   }
 
-  const reason = `AI chưa đủ chắc chắn đây là cùng một người.${hint} Đội ngũ 360dep sẽ kiểm tra thêm, hoặc bạn chụp lại ảnh chân dung rõ hơn.`
+  const reason = `AI chưa đủ chắc chắn đây là cùng một người.${hint} Đội ngũ 360đẹp sẽ kiểm tra thêm, hoặc bạn chụp lại ảnh chân dung rõ hơn.`
   if (proId) await record({ proId, status: "pending", verdict, nameMatched: null, reason, consentAt, salt, ageOnly, images })
   return NextResponse.json({ status: "review", nameOnCard: verdict.name_on_card, reason })
 }

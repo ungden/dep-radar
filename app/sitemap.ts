@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next"
 import { listPublishedSlugs } from "@/lib/api/pros"
-import { CATALOG, CATEGORIES } from "@/lib/catalog"
+import { CATALOG, OPEN_CATEGORIES, openCategory } from "@/lib/catalog"
 import { SITE_URL } from "@/lib/env"
 import { CITIES } from "@/lib/geo"
 import { OCCASIONS } from "@/lib/occasions"
@@ -26,7 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/doi-tac`, lastModified, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/mcn`, lastModified, changeFrequency: "monthly", priority: 0.5 },
     // One page per service: what the home page sells.
-    ...CATALOG.map((t) => ({
+    ...CATALOG.filter((t) => openCategory(t.category)).map((t) => ({
       url: `${SITE_URL}/dich-vu/${t.id}`,
       lastModified,
       changeFrequency: "weekly" as const,
@@ -50,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // city and category, but only where somebody offers it (an empty one is
     // marked noindex, see app/[city]/[category]).
     ...CITIES.flatMap((city) =>
-      CATEGORIES.filter((c) => offered.has(`${city}|${c.id}`)).map((c) => ({
+      OPEN_CATEGORIES.filter((c) => offered.has(`${city}|${c.id}`)).map((c) => ({
         url: `${SITE_URL}/${citySlug(city)}/${c.id}`,
         lastModified,
         changeFrequency: "weekly" as const,

@@ -168,9 +168,10 @@ describe("diversify", () => {
 })
 
 describe("occasions", async () => {
-  const { OCCASIONS, occasionTemplates, occasionsFor } = await import("@/lib/occasions")
+  const { OCCASIONS, occasionsFor } = await import("@/lib/occasions")
+  const { getTemplate } = await import("@/lib/catalog")
   it("only lists services that exist in the catalogue", () => {
-    for (const o of OCCASIONS) expect(occasionTemplates(o)).toHaveLength(o.templates.length)
+    for (const o of OCCASIONS) for (const id of o.templates) expect(getTemplate(id), `${o.id}: ${id}`).toBeTruthy()
   })
   it("puts áo dài Tết first in December", () => {
     expect(occasionsFor(new Date("2026-12-15T09:00:00+07:00"))[0].id).toBe("ao-dai-tet")

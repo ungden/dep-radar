@@ -69,7 +69,7 @@ export function ReportButton({
       <Card className="p-4 text-meta text-ink-soft">
         <p className="font-semibold text-ink">Đã gửi báo cáo</p>
         <p className="mt-1">
-          Đội ngũ 360dep sẽ xem trong 24 giờ làm việc và liên hệ nếu cần thêm thông tin. Việc bạn báo cáo không hiển thị với phía bên kia.
+          Đội ngũ 360đẹp sẽ xem trong 24 giờ làm việc và liên hệ nếu cần thêm thông tin. Việc bạn báo cáo không hiển thị với phía bên kia.
         </p>
         <Link href="/bao-cao" className="mt-2 inline-block font-semibold text-accent underline underline-offset-2">
           Theo dõi và bổ sung trong Báo cáo của tôi

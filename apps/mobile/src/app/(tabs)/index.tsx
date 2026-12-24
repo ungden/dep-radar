@@ -49,7 +49,9 @@ function WorkTile({ entry, width }: { entry: MarketplaceTile; width: number }) {
   return (
     <Press onPress={open} style={{ width, gap: 5 }} accessibilityLabel={`${work?.title ?? template.name}, ${pro.name}, ${formatPrice(option.minimumTotal)}`}>
       <View style={{ height: width * 0.88, borderRadius: radius.md, borderCurve: "continuous", overflow: "hidden", backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
-        {photo ? <Image source={{ uri: photo }} recyclingKey={entry.id} contentFit="cover" style={{ width: "100%", height: "100%" }} /> : <Avatar name={pro.name} uri={pro.avatar} artist tone={pro.tone} size={56} />}
+        {/* No photo of their own yet: the category's picture, and it says so (as in the Artist list). */}
+        <Image source={{ uri: photo ?? illustration(template.category) }} recyclingKey={entry.id} contentFit="cover" style={{ width: "100%", height: "100%" }} />
+        {photo ? null : <View style={{ position: "absolute", bottom: 6, left: 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: colors.surface }}><Txt v="label">Ảnh minh hoạ</Txt></View>}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Avatar name={pro.name} uri={pro.avatar} artist tone={pro.tone} size={22} />
@@ -109,7 +111,7 @@ export default function Explore() {
             extra={{ index: 4, label: SPA.ring, photo: spaCover, ring: SPA_TINT.fg, bg: SPA_TINT.bg, onPress: () => router.push("/spa") }} />
           <View style={{ marginHorizontal: gutter, marginTop: 10, backgroundColor: colors.accentSoft, borderRadius: radius.md }}>
             <Press onPress={() => router.push("/yeu-cau/moi")} accessibilityRole="link"
-              accessibilityLabel="Đặt theo nhu cầu. Chuyên viên phù hợp sẽ nhận."
+              accessibilityLabel="Đặt theo nhu cầu. Artist phù hợp sẽ nhận."
               style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8, minHeight: 48 }}>
               <Icon name="megaphone" size={17} color={colors.accentDark} />
               <View style={{ flex: 1 }}>

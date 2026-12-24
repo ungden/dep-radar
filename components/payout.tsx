@@ -23,9 +23,24 @@ export interface Payout {
   qrPath: string | null
 }
 
-export async function loadPayout(proId: string): Promise<{ payout: Payout | null; qrUrl: string | null }> {
+/**
+ * The row is keyed by the partner's account id. `session.proId` is the public
+ * address (a slug), which the database refuses: saving never worked with it.
+ */
+async function accountId(): Promise<string> {
+  const { data } = await supabaseBrowser().auth.getUser()
+  if (!data.user) throw new Error("Cần đăng nhập lại.")
+  return data.user.id
+}
+
+export async function loadPayout(): Promise<{ payout: Payout | null; qrUrl: string | null }> {
   const supabase = supabaseBrowser()
-  const { data } = await supabase.from("pro_payout").select("bank_name, account_number, account_holder, qr_path").eq("pro_id", proId).maybeSingle()
+  const { data, error } = await supabase
+    .from("pro_payout")
+    .select("bank_name, account_number, account_holder, qr_path")
+    .eq("pro_id", await accountId())
+    .maybeSingle()
+  if (error) throw new Error("Chưa tải được thông tin nhận tiền.")
   if (!data) return { payout: null, qrUrl: null }
   const payout = { bankName: data.bank_name, accountNumber: data.account_number, accountHolder: data.account_holder, qrPath: data.qr_path }
   const signed = data.qr_path ? await supabase.storage.from("payout").createSignedUrl(data.qr_path, 60 * 60) : null
@@ -33,8 +48,9 @@ export async function loadPayout(proId: string): Promise<{ payout: Payout | null
 }
 
 /** The form on /studio/thanh-toan. */
-export function PayoutForm({ proId }: { proId: string }) {
+export function PayoutForm() {
   const [loaded, setLoaded] = React.useState(false)
+  const [loadFailed, setLoadFailed] = React.useState(false)
   const [bankName, setBankName] = React.useState("")
   const [accountNumber, setAccountNumber] = React.useState("")
   const [accountHolder, setAccountHolder] = React.useState("")
@@ -43,18 +59,22 @@ export function PayoutForm({ proId }: { proId: string }) {
   const [busy, setBusy] = React.useState(false)
   const [message, setMessage] = React.useState<{ ok: boolean; text: string } | null>(null)
 
-  React.useEffect(() => {
-    void loadPayout(proId).then(({ payout, qrUrl: url }) => {
-      if (payout) {
-        setBankName(payout.bankName)
-        setAccountNumber(payout.accountNumber)
-        setAccountHolder(payout.accountHolder)
-        setQrPath(payout.qrPath)
-      }
-      setQrUrl(url)
-      setLoaded(true)
-    })
-  }, [proId])
+  const load = React.useCallback(() => {
+    loadPayout().then(
+      ({ payout, qrUrl: url }) => {
+        if (payout) {
+          setBankName(payout.bankName)
+          setAccountNumber(payout.accountNumber)
+          setAccountHolder(payout.accountHolder)
+          setQrPath(payout.qrPath)
+        }
+        setQrUrl(url)
+        setLoaded(true)
+      },
+      () => setLoadFailed(true),
+    )
+  }, [])
+  React.useEffect(load, [load])
 
   const digits = accountNumber.replace(/\D/g, "")
   const valid = bankName.trim().length >= 2 && digits.length >= 6 && digits.length <= 20 && accountHolder.trim().length >= 2
@@ -77,6 +97,12 @@ export function PayoutForm({ proId }: { proId: string }) {
     if (!valid) return
     setBusy(true)
     setMessage(null)
+    const proId = await accountId().catch(() => null)
+    if (!proId) {
+      setBusy(false)
+      setMessage({ ok: false, text: "Cần đăng nhập lại để lưu." })
+      return
+    }
     const { error } = await supabaseBrowser()
       .from("pro_payout")
       .upsert({
@@ -88,16 +114,32 @@ export function PayoutForm({ proId }: { proId: string }) {
         updated_at: new Date().toISOString(),
       })
     setBusy(false)
-    setMessage(error ? { ok: false, text: "Chưa lưu được, kiểm tra lại số tài khoản (chỉ chữ số)." } : { ok: true, text: "Đã lưu thông tin nhận tiền." })
+    setMessage(error ? { ok: false, text: "Chưa lưu được. Kiểm tra mạng rồi thử lại." } : { ok: true, text: "Đã lưu thông tin nhận tiền." })
   }
 
+  // An empty form over a saved account would invite the partner to overwrite it.
+  if (loadFailed && !loaded)
+    return (
+      <Card className="space-y-3 p-5">
+        <p role="alert" className="text-body">Chưa tải được thông tin nhận tiền.</p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setLoadFailed(false)
+            load()
+          }}
+        >
+          Thử lại
+        </Button>
+      </Card>
+    )
   if (!loaded) return <p className="text-body text-muted">Đang tải…</p>
 
   return (
     <Card className="space-y-4 p-5">
       <p className="text-meta text-ink-soft">
         Khách trả tiền thẳng cho bạn sau buổi làm. Lưu tài khoản và mã QR ở đây để mở nhanh trên màn hình lịch hẹn cho khách quét. Chỉ bạn và
-        đội ngũ 360dep xem được; 360dep không thu hộ tiền dịch vụ.
+        đội ngũ 360đẹp xem được; 360đẹp không thu hộ tiền dịch vụ.
       </p>
       <Field label="Ngân hàng">
         <input className={inputClass} value={bankName} maxLength={80} onChange={(e) => setBankName(e.target.value)} placeholder="VD: Vietcombank, MB Bank, Techcombank" />
@@ -135,21 +177,24 @@ export function PayoutForm({ proId }: { proId: string }) {
 }
 
 /** "Hiện mã QR": the partner turns the phone to the customer at the end of a job. */
-export function ShowPaymentQr({ proId, amount }: { proId: string; amount: number }) {
+export function ShowPaymentQr({ amount }: { amount: number }) {
   const [open, setOpen] = React.useState(false)
   const [data, setData] = React.useState<{ payout: Payout | null; qrUrl: string | null } | null>(null)
+  const [failed, setFailed] = React.useState(false)
   React.useEffect(() => {
-    if (open && !data) void loadPayout(proId).then(setData)
-  }, [open, data, proId])
+    if (open && !data) loadPayout().then(setData, () => setFailed(true))
+  }, [open, data])
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="outline" onClick={() => { setFailed(false); setOpen(true) }}>
         <QrCode className="size-4" /> Hiện mã QR nhận tiền
       </Button>
       {open && (
         <Sheet open={open} title="Mã QR nhận tiền" onClose={() => setOpen(false)}>
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center text-ink" onClick={(e) => e.stopPropagation()}>
-            {data === null ? (
+            {failed ? (
+              <p role="alert" className="py-10 text-body">Chưa tải được mã QR. Đóng lại rồi thử mở lần nữa.</p>
+            ) : data === null ? (
               <p className="py-10 text-body text-muted">Đang tải…</p>
             ) : !data.payout ? (
               <p className="py-6 text-body text-ink-soft">

@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 const BENEFITS = [
   { icon: TrendingUp, title: "Lên đầu tìm kiếm", text: "Hồ sơ xác minh được xếp trước hồ sơ chưa xác minh." },
   { icon: BadgeCheck, title: "Có dấu tick", text: "Khách thấy dấu tick và huy hiệu “Đã xác minh danh tính”." },
-  { icon: Eye, title: "Được chọn nhiều hơn", text: "Khách có thể lọc chỉ xem chuyên viên đã xác minh." },
+  { icon: Eye, title: "Được chọn nhiều hơn", text: "Khách có thể lọc chỉ xem Artist đã xác minh." },
 ]
 
 const STATUS_TEXT: Record<VerificationStatus, string> = {
