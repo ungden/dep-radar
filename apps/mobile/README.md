@@ -118,3 +118,8 @@ Thêm trong bản này (thay cho link web):
   đang ở dialog xác nhận phát hành internal (Chrome Control bị timeout kiểm tra quyền). Cả hai chưa gán tester.
   Chưa có nhóm/tester iOS được gán, chưa public release hoặc OTA.
   Xem [trạng thái phát hành](../../docs/RELEASE_PARTNER_2026-10-04.md).
+
+## Android: code shrinking and push
+
+- Release builds are shrunk and obfuscated (`expo-build-properties` in `app.json`). Google Play asks for this by February 2027. A library that finds classes by name can break only in a release build, so try a release APK on an emulator before shipping: sign-in, camera, library, clip, location, booking.
+- Push does not work on Android yet: there is no Firebase project, so no `google-services.json` and no FCM key in EAS. `registerPushToken` fails quietly and no Android device is ever registered. iOS is not affected.

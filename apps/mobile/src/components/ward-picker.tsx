@@ -1,6 +1,6 @@
 import * as React from "react"
 import * as Location from "expo-location"
-import { FlatList, Modal, TextInput, View } from "react-native"
+import { FlatList, Modal, Platform, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { LOCATION_DENIED, LOCATION_FAILED, isLegacyDistrict, searchWards, wardOfPoint } from "@/shared"
 import { colors, fonts, gutter, radius, hairline } from "@/theme"
@@ -103,7 +103,8 @@ export function WardPicker({
       ) : null}
 
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-        <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: 12 }}>
+        {/* A page sheet starts below the status bar on iOS; on Android the modal fills the screen, under the clock. */}
+        <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: Platform.OS === "android" ? insets.top + 12 : 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: gutter, gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Txt v="h2">{label}</Txt>
