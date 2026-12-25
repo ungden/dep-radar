@@ -31,6 +31,13 @@ function PartnerProfileForm() {
   // Opened from Studio to change one thing (prices, hours, area…): only that part, then back.
   const single = params.step !== undefined
   const [step, setStep] = React.useState(Math.min(5, Math.max(0, Number(params.step) || 0)))
+  const [editing, setEditing] = React.useState<string | null>(null)
+  // A reminder tapped while this screen is already open moves it to that part.
+  const [openedStep, setOpenedStep] = React.useState(params.step)
+  if (params.step !== openedStep) {
+    setOpenedStep(params.step)
+    if (params.step !== undefined) { setStep(Math.min(5, Math.max(0, Number(params.step) || 0))); setEditing(null) }
+  }
   const [setup, setSetup] = React.useState<PartnerSetup | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -56,7 +63,6 @@ function PartnerProfileForm() {
   const [perDay, setPerDay] = React.useState(false)
   // Sign-up, first step: what you do, then where.
   const [firstPart, setFirstPart] = React.useState<"what" | "where">("what")
-  const [editing, setEditing] = React.useState<string | null>(null)
   const [prices, setPrices] = React.useState<Record<string, number>>({})
   // The partner's own words on each package (makeup); empty means the catalogue's "Bao gồm".
   const [notes, setNotes] = React.useState<Record<string, string>>({})
@@ -115,7 +121,8 @@ function PartnerProfileForm() {
   const submit = async () => {
     // The introduction they just read goes with the profile, if it changed.
     if (bio.trim() !== (setup?.profile?.bio ?? "") && !(await mutate("save_partner_profile", { p_profile: { bio } }))) return
-    await mutate("submit_partner_profile", { p_agree: agree })
+    // The answer is at the top of the page; the button they pressed is at the bottom.
+    if (await mutate("submit_partner_profile", { p_agree: agree })) scroller.current?.scrollTo({ y: 0, animated: true })
   }
   const hideProfile = async () => {
     setBusy(true); setError(null)
@@ -139,6 +146,8 @@ function PartnerProfileForm() {
   const offered = categories.flatMap((c) => partnerTemplatesByCategory(c, studioBookingOpen || spa))
   const at = Math.max(0, steps.findIndex((x) => x.screen === step))
   const left = partnerProgressText(steps)
+  const waiting = setup.profile?.review_status === "pending"
+  const unfinished = steps.find((x) => x.key !== "submit" && !x.done)
   const avatar = imageUrl(setup.profile?.avatar_path, "avatars")
   // The next part of the wizard after this one, whatever parts this partner has.
   const after = (screen: number) => steps.find((x) => x.screen > screen)?.screen ?? 5
@@ -321,11 +330,14 @@ function PartnerProfileForm() {
       {editOnly ? null : <Button full label="Tiếp tục: gửi duyệt" disabled={busy || !avatar} onPress={() => setStep(5)} />}
     </>}
     {step === 5 && <>
-      <Txt w={700}>{setup.profile?.published ? "Hồ sơ đang hiển thị" : setup.profile?.review_status === "pending" ? "Đang chờ duyệt" : "Kiểm tra & gửi duyệt"}</Txt>
+      {waiting ? <View accessibilityRole="alert" style={{ backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: 14, gap: 4 }}>
+        <Txt w={700} color={colors.accentDark}>Đã gửi hồ sơ, đang chờ duyệt</Txt>
+        <Txt v="meta" color={colors.inkSoft}>Bạn không cần làm gì thêm. Có kết quả, 360đẹp sẽ báo cho bạn trong app.</Txt>
+      </View> : <Txt w={700}>{setup.profile?.published ? "Hồ sơ đang hiển thị" : "Kiểm tra & gửi duyệt"}</Txt>}
       {setup.profile?.published && !setup.profile.accepting_jobs && <Txt color={colors.warning}>Bạn đang tạm nghỉ nhận khách. Bật “Nhận lịch mới” ở Hôm nay khi sẵn sàng.</Txt>}
       {setup.profile?.review_note && <Txt color={colors.warning}>{setup.profile.review_note}</Txt>}
       {steps.filter((s) => s.key !== "submit").map((s) => <Choice key={s.key} label={`${s.done ? "✓" : "Còn thiếu:"} ${s.label}`} active={s.done} onPress={() => setStep(s.screen)} />)}
-      {setup.profile && !setup.profile.published ? <Field label="Giới thiệu (viết sẵn, sửa theo ý bạn)" value={bio} onChange={setBio} multiline /> : null}
+      {setup.profile && !setup.profile.published && !waiting ? <Field label="Giới thiệu (viết sẵn, sửa theo ý bạn)" value={bio} onChange={setBio} multiline /> : null}
       {/* Identity is asked before the profile is shown once it opens (lib/launch.ts on the web); the check itself runs on the web. */}
       {IDENTITY_VERIFICATION_OPEN && <Choice
         label={setup.profile?.identity_status === "verified" ? "✓ Xác minh danh tính" : setup.profile?.identity_status === "pending" ? "Xác minh danh tính: đang chờ duyệt" : "Còn thiếu: Xác minh danh tính (CCCD + ảnh cầm CCCD)"}
@@ -341,8 +353,11 @@ function PartnerProfileForm() {
       </View>
       <Button label="Đọc chính sách phí, nhận việc & hủy lịch" variant="ghost" onPress={() => void WebBrowser.openBrowserAsync(webLink("/chinh-sach"))} />
       <Button label="Đọc Quy chế: dịch vụ bị cấm" variant="ghost" onPress={() => void WebBrowser.openBrowserAsync(webLink("/quy-che#bi-cam"))} />
-      <Choice label={`Tôi đồng ý chính sách và Quy chế. ${PARTNER_PLEDGE}`} active={agree} onPress={() => setAgree(!agree)} />
-      <Button label="Gửi hồ sơ để duyệt" busy={busy} disabled={!agree || steps.some((s) => s.key !== "submit" && !s.done) || setup.profile?.review_status === "pending"} onPress={() => void submit()} />
+      {waiting ? null : <>
+        <Agree label={`Tôi đồng ý chính sách và Quy chế. ${PARTNER_PLEDGE}`} checked={agree} onPress={() => setAgree(!agree)} />
+        {unfinished || !agree ? <Txt v="meta" color={colors.inkSoft}>{unfinished ? `Còn thiếu: ${unfinished.label}.` : "Tích ô đồng ý ở trên để gửi."}</Txt> : null}
+        <Button full label="Gửi hồ sơ để duyệt" busy={busy} disabled={!agree || Boolean(unfinished)} onPress={() => void submit()} />
+      </>}
       {setup.profile?.published && <Button label="Tạm ẩn hồ sơ" variant="secondary" busy={busy} onPress={() => void hideProfile()} />}
       <Button label="Về Studio" variant="secondary" onPress={() => router.replace("/studio")} />
     </>}
@@ -378,3 +393,4 @@ function PackageNote({ value, onChange, fallback }: { value: string; onChange: (
 
 function Field({ label, value, onChange, numeric, multiline }: { label: string; value: string; onChange: (s: string) => void; numeric?: boolean; multiline?: boolean }) { return <View style={{ gap: 6 }}><Txt v="meta" w={600}>{label}</Txt><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} keyboardType={numeric ? "numeric" : "default"} multiline={multiline} style={{ fontSize: 17, minHeight: 48, padding: 12, borderRadius: radius.md, borderWidth: hairline, borderColor: colors.line, color: colors.ink, fontFamily: fonts[400], backgroundColor: colors.surface }} /></View> }
 function Choice({ label, active, disabled, onPress }: { label: string; active?: boolean; disabled?: boolean; onPress: () => void }) { return <Press accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ selected: active, disabled }} disabled={disabled} onPress={onPress} style={{ minHeight: 44, justifyContent: "center", padding: 12, borderWidth: hairline, borderColor: active ? colors.accent : colors.line, backgroundColor: active ? colors.accentSoft : colors.surface, borderRadius: radius.md }}><Txt v="meta" color={active ? colors.accent : colors.ink}>{label}</Txt></Press> }
+function Agree({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) { return <Press accessibilityLabel={label} accessibilityRole="checkbox" accessibilityState={{ checked }} haptic="select" onPress={onPress} style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, minHeight: 44, padding: 14, backgroundColor: colors.surface, borderRadius: radius.md }}><View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: checked ? colors.accent : colors.muted, backgroundColor: checked ? colors.accent : colors.surface, alignItems: "center", justifyContent: "center" }}>{checked ? <Txt v="meta" w={700} color={colors.surface}>✓</Txt> : null}</View><Txt v="meta" style={{ flex: 1 }}>{label}</Txt></Press> }
